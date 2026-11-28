@@ -768,11 +768,25 @@ int argument(type_symbol_table_func_entry *func, int index, int *arg_kind, char 
             return false;
         }
         if (var->type == STRING) {
-            error("Variavel '%s' eh do tipo string e nao pode ser usada em expressoes.", name);
+            if (param->type != STRING) {
+                error("Parametro %d da chamada de '%s' (%s) nao pode receber uma variavel string. Prototipo: %s.",
+                    index + 1, func->name, typeName(param->type), signature);
+                return false;
+            }
+            *arg_kind = ARG_STRING;
+            strcpy(arg_string, var->asm_name);
+            return true;
+        }
+        if (var->type == FLOAT && (param->type == INT || param->type == CHAR)) {
+            error("Parametro %d da chamada de '%s' (%s) nao pode receber uma variavel float. Prototipo: %s.",
+                index + 1, func->name, typeName(param->type), signature);
             return false;
         }
         gen_push_var(var->asm_name, var->type);
-        return var->type == FLOAT ? EXPR_FLOAT : EXPR_INT;
+        if (var->type != FLOAT && param->type == FLOAT)
+            genIntToFloat(0);
+        *arg_kind = ARG_EXPR;
+        return true;
     } else {
         kind = E();
     }
