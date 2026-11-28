@@ -3,6 +3,7 @@ int b;
 float f;
 float g;
 char c;
+int main();
 
 begin
     a = -7;
@@ -34,4 +35,8 @@ begin
     if (a == -3.5 || a == -3) {
         write "int promovido para float";
     }
+end
+
+int main() begin
+    return 0;
 end

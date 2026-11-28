@@ -3,6 +3,7 @@ int soma;
 string msg;
 char c;
 float f;
+int main();
 
 begin
     i = 0;
@@ -20,10 +21,13 @@ begin
         }
         i = i + 1;
     }
-    if (soma > 0) {
-    }
+    if (soma > 0) {}
     write soma;
     write msg;
     write c;
     write f;
+end
+
+int main() begin
+    return 0;
 end

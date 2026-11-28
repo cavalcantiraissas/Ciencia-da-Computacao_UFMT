@@ -1,10 +1,10 @@
 int x;
 int y;
+int main();
 
 begin
     x = 0;
     y = 5;
-
     if (x != 0 && 10 / x > 1) {
         write "nao deveria imprimir";
     } else {
@@ -26,4 +26,8 @@ begin
     write "linha1\nlinha2 \"aspas\"";
     y = 10 / x;
     write "nao chega aqui";
+end
+
+int main() begin
+    return 0;
 end

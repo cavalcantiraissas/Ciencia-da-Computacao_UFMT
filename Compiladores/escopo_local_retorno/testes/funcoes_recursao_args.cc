@@ -1,31 +1,34 @@
-int troca(int p, int q);
 int regressiva(int k);
-int leDobra(int n);
+int dobra(int n);
+int main();
 
 begin
-    p = 1;
-    q = 2;
-    troca(q + 0, p + 0);
-    regressiva(3);
-    leDobra(n);
-    write n;
-end
-
-int troca(int p, int q) begin
-    write p;
-    write q;
 end
 
 int regressiva(int k) begin
-    write k;
+    int r;
+    int k1;
+    r = k;
     if (k > 0) {
-        regressiva(k - 1);
+        k1 = k - 1;
+        r = regressiva(k1);
     } else {
-        write "fim da recursao";
+        r = 0;
     }
+    return r;
 end
 
-int leDobra(int n) begin
-    read n;
-    n = n * 2;
+int dobra(int n) begin
+    int r;
+    r = n * 2;
+    return r;
+end
+
+int main() begin
+    int n;
+    n = 3;
+    write regressiva(n);
+    n = dobra(n);
+    write n;
+    return 0;
 end

@@ -114,6 +114,7 @@ int F(void);
 int returnStmt(void);
 int callExpr(char*, int*);
 int checkMainFunction(void);
+void paramAsmName(type_symbol_table_func_entry *func, int index, char *buffer, int size);
 
 extern char active_function_end_label[MAX_CHAR];
 

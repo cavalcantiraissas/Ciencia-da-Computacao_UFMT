@@ -641,12 +641,16 @@ int callStmt(char *func_name) {
     //Copia os argumentos para os parametros. Os valores das expressoes estao
     //na pilha, o ultimo no topo; por isso sao desempilhados de tras para frente
     for (i = n_args - 1; i >= 0; i--) {
-        if ( arg_kind[i] == ARG_EXPR )
-            gen_assign(func->params[i].name, func->params[i].type);
+        char param_name[MAX_TOKSZ];
+        paramAsmName(func, i, param_name, sizeof(param_name));
+        if (arg_kind[i] == ARG_EXPR)
+            gen_assign(param_name, func->params[i].type);
     }
     for (i = 0; i < n_args; i++) {
-        if ( arg_kind[i] == ARG_STRING )
-            gen_assign_string(func->params[i].name, arg_string[i]);
+        char param_name[MAX_TOKSZ];
+        paramAsmName(func, i, param_name, sizeof(param_name));
+        if (arg_kind[i] == ARG_STRING)
+            gen_assign_string(param_name, arg_string[i]);
     }
     gen_call(func->name, func->label);
     func->called = true;
@@ -932,7 +936,14 @@ int checkCalledFunctions(void) {
  */
 int stringValue(char *var_name) {
     type_symbol_table_string_entry *str;
+    type_symbol_table_entry *dest;
     type_symbol_table_entry *source;
+
+    dest = sym_find_visible(var_name, active_local);
+    if (dest == NULL) {
+        error("Variavel '%s' nao declarada.", var_name);
+        return false;
+    }
 
     if ( lookahead->tag == STRING_CONST ) {
         str = sym_string_find(lookahead->lexema);
@@ -942,11 +953,11 @@ int stringValue(char *var_name) {
             n_errors++; //mensagem ja emitida por sym_string_declare
             return false;
         }
-        gen_assign_string(var_name, str->name);
+        gen_assign_string(dest->asm_name, str->name);
         return match(STRING_CONST);
     }
     if ( lookahead->tag == ID ) {
-        source = sym_find(lookahead->lexema, &global_symbol_table_variables);
+        source = sym_find_visible(lookahead->lexema, active_local);
         if ( source == NULL ) {
             error("Variavel '%s' nao declarada.", lookahead->lexema);
             return false;
@@ -956,7 +967,7 @@ int stringValue(char *var_name) {
                 var_name, source->name, typeName(source->type));
             return false;
         }
-        gen_assign_string(var_name, source->name);
+        gen_assign_string(dest->asm_name, source->asm_name);
         return match(ID);
     }
     error("Tipo incompativel: variavel '%s' (string) deve receber uma constante string ou uma variavel string, encontrado '%s'.",
@@ -1275,7 +1286,7 @@ int F() {
             error("Variavel '%s' eh do tipo string e nao pode ser usada em expressoes.", lexema);
             return false;
         }
-        gen_push_var(lexema, search_symbol->type); //empilha o conteudo da variavel
+        gen_push_var(search_symbol->asm_name, search_symbol->type); //empilha o conteudo da variavel
         return search_symbol->type == FLOAT ? EXPR_FLOAT : EXPR_INT;
     } else {
         error("Operando esperado (id, numero, constante char ou '('), encontrado '%s'.", currentLexeme());
@@ -1403,4 +1414,8 @@ int checkMainFunction(void) {
         return false;
     }
     return true;
+}
+
+void paramAsmName(type_symbol_table_func_entry *func, int index, char *buffer, int size) {
+    snprintf(buffer, size, "%s__%s", func->name, func->params[index].name);
 }

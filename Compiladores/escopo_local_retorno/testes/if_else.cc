@@ -1,5 +1,6 @@
 int a;
 int b;
+int main();
 
 begin
     a = 10;
@@ -9,4 +10,8 @@ begin
     } else {
         write "a nao eh maior";
     }
+end
+
+int main() begin
+    return 0;
 end

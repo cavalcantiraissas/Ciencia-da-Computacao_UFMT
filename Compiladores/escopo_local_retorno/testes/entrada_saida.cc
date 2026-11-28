@@ -3,6 +3,7 @@ float altura;
 char letra;
 string nome;
 string copia;
+int main();
 
 begin
     write "Nome:";
@@ -26,4 +27,8 @@ begin
     if (idade >= 18 && altura > 1.5) {
         write "Adulto e alto\tOK";
     }
+end
+
+int main() begin
+    return 0;
 end
