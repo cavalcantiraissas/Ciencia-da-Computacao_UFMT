@@ -1,0 +1,4 @@
+# binarios gerados pela compilacao/testes
+lista
+testes/lista_teste
+*.o
