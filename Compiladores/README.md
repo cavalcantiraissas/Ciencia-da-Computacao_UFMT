@@ -21,6 +21,7 @@ flowchart LR
     D --> E[Etapa 3: constante_string<br/>char, string e atribuição]
     E --> F["Etapa 4: condicional_se<br/>if, while, && e ||"]
     F --> G[Etapa 5: tratamento_funcoes<br/>funções]
+    G --> H[Etapa 6: escopo_local_retorno<br/>TSG/TSL por ativação, shadowing, retorno compatível e obrigatoriedade de `main`]
 ```
 
 | Etapa | Pasta | O que acrescenta |
@@ -30,6 +31,7 @@ flowchart LR
 | 3 | [constante_string_novos_tipos_dados](./constante_string_novos_tipos_dados) | Tipos `char` e `string`, atribuição de constantes com verificação de declaração e de tipo, código x86-64 da atribuição |
 | 4 | [condicional_se](./condicional_se) | `if`/`else` e `while`, expressões booleanas com `&&` e `||` em curto-circuito, expressões `int`/`float`/`char`, `read`/`write` com conversão e geração para três plataformas |
 | 5 | [tratamento_funcoes](./tratamento_funcoes) | Funções: protótipos na tabela de símbolos de funções, chamadas verificadas contra o protótipo e implementação com `jal`/`jr` |
+| 6 | [escopo_local_retorno](./escopo_local_retorno) | Segunda etapa de funções: TSG/TSL por ativação, shadowing, retorno compatível e obrigatoriedade de `main` |
 
 ### Programas avulsos
 
