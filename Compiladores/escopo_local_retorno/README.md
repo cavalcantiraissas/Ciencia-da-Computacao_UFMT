@@ -171,6 +171,12 @@ A opção `-ts` imprime TSG, tabela de strings e TSF com o estado do ponteiro lo
 - variável não declarada;
 - atribuição incompatível.
 
+## Resultado observado: recursão com variável local
+
+O teste `testes/recursao_local.cc` implementa soma de 1 a `n`. A gramática aceita o teste e o Assembly usa posições fixas por nome de função/variável, sem pilha específica por ativação recursiva. Portanto, o teste documenta o comportamento observado da implementação atual; ativações recursivas não possuem isolamento completo das TSL em tempo de execução.
+
+O resultado esperado em saída é `15`. Neste ambiente não foi possível executar o NASM; o Assembly gerado usa os símbolos fixos `fsoma__n`, `fsoma__n1` e `fsoma__r`, confirmando que ativações recursivas não têm isolamento em memória separado. Não foi feita correção dessa limitação.
+
 ---
 
 [← Etapa anterior: tratamento de funções](../tratamento_funcoes) · [← Compiladores](../)

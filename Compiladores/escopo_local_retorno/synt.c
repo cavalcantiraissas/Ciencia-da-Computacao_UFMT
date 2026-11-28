@@ -693,12 +693,16 @@ int callExpr(char *func_name, int *kind) {
         return false;
     }
     for (i = n_args - 1; i >= 0; i--) {
+        char param_name[MAX_TOKSZ];
+        paramAsmName(func, i, param_name, sizeof(param_name));
         if (arg_kind[i] == ARG_EXPR)
-            gen_assign(func->params[i].asm_name, func->params[i].type);
+            gen_assign(param_name, func->params[i].type);
     }
     for (i = 0; i < n_args; i++) {
+        char param_name[MAX_TOKSZ];
+        paramAsmName(func, i, param_name, sizeof(param_name));
         if (arg_kind[i] == ARG_STRING)
-            gen_assign_string(func->params[i].asm_name, arg_string[i]);
+            gen_assign_string(param_name, arg_string[i]);
     }
     gen_call_value(func_name, func->label);
     *kind = func->type == FLOAT ? EXPR_FLOAT : EXPR_INT;
