@@ -25,6 +25,11 @@ extern type_symbol_table_string symbol_table_string;
 char output_file_name[FILENAME_MAX];
 FILE *output_file;
 
+#define MAX_LOCAL_DECLS 4096
+static char local_decl_name[MAX_LOCAL_DECLS][MAX_TOKSZ];
+static int local_decl_type[MAX_LOCAL_DECLS];
+static int local_decl_count = 0;
+
 /**
  * @brief Escreve uma linha de comando (instrucao, diretiva ou comentario) no
  * arquivo de saida, sempre com tabulacao. Apenas os labels (gen_label) ficam
@@ -371,6 +376,17 @@ void gen_data_section(void) {
     fprintf(output_file, "_rt_dot:\tdb '.'\n");
 #endif
     fprintf(output_file, "_rt_msg_div:\tdb `[ERRO] Divisao por zero\\n`, 0\n");
+
+    // variaveis locais
+    n = local_decl_count;
+    for (i = 0; i < n; i++) {
+        switch (local_decl_type[i]) {
+            case INT: fprintf(output_file, "%s:\tdq 0\n", local_decl_name[i]); break;
+            case FLOAT: fprintf(output_file, "%s:\tdq 0.0\n", local_decl_name[i]); break;
+            case CHAR: fprintf(output_file, "%s:\tdb 0\n", local_decl_name[i]); break;
+            case STRING: fprintf(output_file, "%s:\ttimes %d db 0\n", local_decl_name[i], MAX_CHAR); break;
+        }
+    }
 }
 
 /**
@@ -655,6 +671,48 @@ void gen_call_value(char *name, char *label) {
     emit(";chamada funcional de %s", name);
     emit("jal %s", label);
     emit("push rax");
+}
+
+/**
+ * @brief Funcao que gera codigo para copiar um argumento para um parametro
+ *
+ * @param source rotulo da origem (constante strN ou variavel string)
+ * @param dest_asm nome da variavel de destino (registrada na TS)
+ * @param type tipo da variavel (INT, FLOAT ou CHAR)
+ */
+void gen_copy_var(char *source, char *dest_asm, int type) {
+    emit(";copia argumento para parametro %s", dest_asm);
+    emit("pop rax");
+    if (type == CHAR)
+        emit("mov [%s], al", dest_asm);
+    else
+        emit("mov [%s], rax", dest_asm);
+}
+
+/**
+ * @brief Funcao que gera codigo para escrever o resultado de uma expressao
+ *
+ * @param type tipo da expressao (EXPR_INT ou EXPR_FLOAT)
+ */
+void gen_write_expr(int type) {
+    if (type == EXPR_FLOAT) {
+        emit("pop rax");
+        emit("movq xmm0, rax");
+        emit("call _rt_write_float");
+    } else {
+        emit("pop rax");
+        emit("call _rt_write_int");
+    }
+    emit("call _rt_newline");
+}
+
+/**
+ * @brief Funcao que gera um salto incondicional para o label de fim
+ *
+ * @param end_label label de fim
+ */
+void gen_return_jump(char *end_label) {
+    emit("jmp %s", end_label);
 }
 
 //------------------------- ROTINAS DE APOIO (RUNTIME) -------------------------
@@ -1066,4 +1124,12 @@ void gen_runtime(void) {
     emit(";---------------- rotinas de apoio (runtime) ----------------");
     fputs(runtime_platform, output_file);
     fputs(runtime_common, output_file);
+}
+
+void gen_decl_local(char *asm_name, int type) {
+    if (local_decl_count < MAX_LOCAL_DECLS) {
+        strcpy(local_decl_name[local_decl_count], asm_name);
+        local_decl_type[local_decl_count] = type;
+        local_decl_count++;
+    }
 }

@@ -102,6 +102,14 @@ _fn_soma:
 
 Não há pilha específica por ativação dos parâmetros neste gerador didático; a TSL resolve os nomes no código fonte e seus nomes Assembly são únicos por função.
 
+## Correções do gerador
+
+- Variáveis locais e parâmetros usam `asm_name`, exclusivo por função.
+- Chamadas usadas em expressões copiando cada argumento antes de `jal`/`call`.
+- O ponto de entrada chama `_fn_main` e encerra depois do retorno.
+- `return` gera `pop rax`, desvia ao fim da função e executa `jr`/`ret`.
+- `write` aceita variável, string ou chamada funcional com retorno.
+
 ## Obrigações semânticas
 
 O compilador aceita apenas um programa com:

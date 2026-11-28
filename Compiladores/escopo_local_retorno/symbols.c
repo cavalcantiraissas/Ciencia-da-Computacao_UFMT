@@ -55,7 +55,6 @@ type_symbol_table_entry *sym_find(char *s, type_symbol_table_variables *stv) {
         strcpy(stv->variable[n_var].name, name);
         strcpy(stv->variable[n_var].asm_name, name);
         stv->n_variables++;
-        n_var = stv->n_variables;
         return &(stv->variable[n_var]);
 	} else {
         printf("[ERRO] Limite de declaracao (quantidade) de variaveis atingido.\n");

@@ -18,6 +18,7 @@ int in_function = false;
 type_symbol_table_variables *active_local = NULL;
 type_symbol_table_func_entry *active_func = NULL;
 int active_function_has_return = false;
+char active_function_end_label[MAX_CHAR];
 extern type_symbol_table_variables global_symbol_table_variables;
 extern type_symbol_table_string symbol_table_string;
 extern type_symbol_table_func symbol_table_func;
@@ -107,7 +108,12 @@ int program (void) {
         return false;
     if ( !match(END) )
         return false;
-    gen_epilog_code(); //O programa encerra ao final do escopo principal
+    {
+        type_symbol_table_func_entry *main_func = sym_func_find("main");
+        if (main_func != NULL)
+            gen_call(main_func->name, main_func->label);
+    }
+    gen_epilog_code();
     //Codigo das funcoes, depois do escopo principal
     if ( !funcCode() )
         return false;
@@ -131,7 +137,7 @@ int declarations(void) {
 /**
  * @brief Regra de derivacao declaracao:
  *        declaration -> type id ( declarationV | declarationF )
- *        O token apos o id diferencia a declaracao de variavel (';') da
+ *        O token apos o id diferencia as declaracao de variavel (';') da
  *        declaracao (prototipo) de funcao ('(').
  * @return int true se reconheceu uma declaracao; false no fim das declaracoes ou em erro
  */
@@ -185,6 +191,7 @@ int declarationV(char *name, int type) {
             n_errors++;
             return false;
         }
+        gen_decl_local(asm_name, type);
     } else {
         target = &global_symbol_table_variables;
         if (sym_find(name, target) != NULL) {
@@ -346,7 +353,7 @@ int statement (void) {
             return false;
         }
         type = search_symbol->type;
-        gen_read(lexeme_of_id, type);
+        gen_read(search_symbol->asm_name, type);
         return match(SEMICOLON);
     } else if (lookahead->tag == WRITE) {
         match(WRITE);
@@ -365,15 +372,24 @@ int statement (void) {
             gen_write(lexeme_of_id, STRING);
             return match(SEMICOLON);
         } else if ( lookahead->tag == ID) {
-            strcpy(lexeme_of_id, lookahead->lexema);
+            char call_name[MAX_TOKSZ];
+            strcpy(call_name, lookahead->lexema);
             match(ID);
-            search_symbol = sym_find_visible(lexeme_of_id, active_local);
+            if (lookahead->tag == OPEN_PAR) {
+                int kind;
+                if (!callExpr(call_name, &kind))
+                    return false;
+                gen_write_expr(kind);
+                return match(SEMICOLON);
+            }
+            strcpy(lexeme_of_id, call_name);
+            search_symbol = sym_find_visible(call_name, active_local);
             if (search_symbol == NULL) {
-                error("Simbolo desconhecido (Variavel nao declarada): %s", lexeme_of_id);
+                error("Simbolo desconhecido (Variavel nao declarada): %s", call_name);
                 return false;
             }
             type = search_symbol->type;
-            gen_write(lexeme_of_id, type);
+            gen_write(search_symbol->asm_name, type);
             return match(SEMICOLON);
         } else {
             error("Comando write espera uma variavel ou uma constante string, encontrado '%s'.", currentLexeme());
@@ -557,7 +573,7 @@ int assignStmt(char *var_name) {
                 genIntToFloat(0);
             break;
     }
-    gen_assign(var_name, var->type);
+    gen_assign(var->asm_name, var->type);
     return match(SEMICOLON);
 }
 
@@ -640,6 +656,8 @@ int callStmt(char *func_name) {
 int callExpr(char *func_name, int *kind) {
     type_symbol_table_func_entry *func = sym_func_find(func_name);
     char signature[MAX_CHAR];
+    int arg_kind[MAX_PARAMS];
+    char arg_string[MAX_PARAMS][MAX_TOKSZ];
     int n_args = 0, i;
 
     if (func == NULL) {
@@ -651,11 +669,10 @@ int callExpr(char *func_name, int *kind) {
     funcSignature(func, signature, sizeof(signature));
     if (lookahead->tag != CLOSE_PAR) {
         while (true) {
-            int arg_kind;
-            char arg_string[MAX_TOKSZ];
             if (n_args >= func->n_params) {
-                E();
-            } else if (!argument(func, n_args, &arg_kind, arg_string)) {
+                if (!E())
+                    return false;
+            } else if (!argument(func, n_args, &arg_kind[n_args], arg_string[n_args])) {
                 return false;
             }
             n_args++;
@@ -672,7 +689,12 @@ int callExpr(char *func_name, int *kind) {
         return false;
     }
     for (i = n_args - 1; i >= 0; i--) {
-        /* As expressões já são armazenadas na pilha pelo parser. */
+        if (arg_kind[i] == ARG_EXPR)
+            gen_assign(func->params[i].asm_name, func->params[i].type);
+    }
+    for (i = 0; i < n_args; i++) {
+        if (arg_kind[i] == ARG_STRING)
+            gen_assign_string(func->params[i].asm_name, arg_string[i]);
     }
     gen_call_value(func_name, func->label);
     *kind = func->type == FLOAT ? EXPR_FLOAT : EXPR_INT;
@@ -745,7 +767,7 @@ int argument(type_symbol_table_func_entry *func, int index, int *arg_kind, char 
             error("Variavel '%s' eh do tipo string e nao pode ser usada em expressoes.", name);
             return false;
         }
-        gen_push_var(name, var->type);
+        gen_push_var(var->asm_name, var->type);
         return var->type == FLOAT ? EXPR_FLOAT : EXPR_INT;
     } else {
         kind = E();
@@ -858,8 +880,9 @@ int funcImpl(void) {
         char asm_name[MAX_TOKSZ];
         snprintf(asm_name, sizeof(asm_name), "%s__%s", func->name, params[i].name);
         sym_declare_asm(params[i].name, asm_name, params[i].type, 0, active_local);
+        gen_decl_local(asm_name, params[i].type);
     }
-
+    snprintf(active_function_end_label, sizeof(active_function_end_label), "%s__end", func->label);
     gen_func_begin(func->name, func->label);
     in_function = true;
     active_function_has_return = false;
@@ -872,6 +895,7 @@ int funcImpl(void) {
     if ( !match(END) )
         return false;
     in_function = false;
+    gen_label(active_function_end_label);
     gen_func_end(func->name);
     sym_local_pop(func);
     active_local = NULL;
@@ -980,7 +1004,7 @@ int promote(int left, int right) {
 
 /**
  * @brief Regra de derivação que analisa expressoes booleanas, no padrao
- *        '[id | exp_aritmetica] op_rel [id | exp_aritmetica]', combinadas
+ *        '[id | exp_aritmetica] op_rel [id | expressoes aritmetica]', combinadas
  *        pelos operadores logicos '&&' e '||'
  *
  * @return int true se a expressao eh booleana e bem formada; false caso contrario
@@ -1355,6 +1379,7 @@ int returnStmt(void) {
         return false;
     }
     gen_return_value();
+    gen_return_jump(active_function_end_label);
     active_function_has_return = true;
     return match(SEMICOLON);
 }

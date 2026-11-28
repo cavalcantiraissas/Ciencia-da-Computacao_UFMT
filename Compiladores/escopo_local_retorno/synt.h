@@ -115,6 +115,8 @@ int returnStmt(void);
 int callExpr(char*, int*);
 int checkMainFunction(void);
 
+extern char active_function_end_label[MAX_CHAR];
+
 int main(int, char**);
 
 #endif //_SYNT_H_
