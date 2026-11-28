@@ -1,0 +1,18 @@
+H
+h
+e
+Ola, UART!
+S
+x
+help
+
+   s   
+E
+
+E
+<150a>
+E
+abcx<BS>d
+E
+<BS><BS>ok<BS><BS><BS>fim
+q
