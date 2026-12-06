@@ -17,6 +17,7 @@ Atividades da disciplina de Redes de Computadores do curso de Ciência da Comput
 | [quem.py](quem.py) | Cliente WHOIS: abre uma conexão TCP com `whois.registro.br` na porta 43, envia o domínio e mostra a resposta |
 | [servidor_eco_tcp.py](servidor_eco_tcp.py) | Servidor de eco: aceita conexões e devolve cada mensagem recebida até o cliente encerrar |
 | [cliente_eco_tcp.py](cliente_eco_tcp.py) | Cliente de eco: envia o que for digitado e mostra o eco do servidor |
+| [controle-fluxo-tcp/](controle-fluxo-tcp/) | Laboratório de controle de fluxo TCP: receptor lento, transmissor contínuo, simulação com captura `.pcapng` e [relatório](controle-fluxo-tcp/RELATORIO.md) |
 
 ## Como funciona
 
