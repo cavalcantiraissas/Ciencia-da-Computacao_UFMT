@@ -1,0 +1,186 @@
+quadro,tempo_s,sentido,flags,seq,ack,len,window,calculated_window,analise
+1,0.010000,transmissor->receptor,SYN,0,0,0,64240,64240,
+2,0.011005,receptor->transmissor,"SYN, ACK",0,1,0,8192,8192,
+3,0.012010,transmissor->receptor,ACK,1,1,0,502,64256,
+4,0.012015,transmissor->receptor,"PSH, ACK",1,1,1460,502,64256,
+5,0.012136,transmissor->receptor,"PSH, ACK",1461,1,1460,502,64256,
+6,0.012257,transmissor->receptor,"PSH, ACK",2921,1,1460,502,64256,
+7,0.012378,transmissor->receptor,"PSH, ACK",4381,1,1460,502,64256,
+8,0.012499,transmissor->receptor,"PSH, ACK",5841,1,1460,502,64256,
+9,0.013136,receptor->transmissor,ACK,1,1461,0,6732,6732,
+10,0.013257,receptor->transmissor,ACK,1,2921,0,5272,5272,
+11,0.013378,receptor->transmissor,ACK,1,4381,0,3812,3812,
+12,0.013499,receptor->transmissor,ACK,1,5841,0,2352,2352,
+13,0.013620,receptor->transmissor,ACK,1,7301,0,892,892,
+14,0.214625,transmissor->receptor,"PSH, ACK",7301,1,892,502,64256,Window Full
+15,0.215700,receptor->transmissor,ACK,1,8193,0,0,0,ZeroWindow
+16,0.416705,transmissor->receptor,"PSH, ACK",8193,1,1,502,64256,ZeroWindowProbe
+17,0.417709,receptor->transmissor,ACK,1,8193,0,0,0,ZeroWindow; ZeroWindowProbeAck
+18,0.816705,transmissor->receptor,"PSH, ACK",8193,1,1,502,64256,ZeroWindowProbe
+19,0.817709,receptor->transmissor,ACK,1,8193,0,0,0,ZeroWindow; ZeroWindowProbeAck
+20,1.616705,transmissor->receptor,"PSH, ACK",8193,1,1,502,64256,ZeroWindowProbe
+21,1.617709,receptor->transmissor,ACK,1,8193,0,0,0,ZeroWindow; ZeroWindowProbeAck
+22,2.013156,receptor->transmissor,ACK,1,8193,0,1460,1460,Window Update
+23,2.014160,transmissor->receptor,"PSH, ACK",8193,1,1460,502,64256,Window Full
+24,2.015282,receptor->transmissor,ACK,1,9653,0,0,0,ZeroWindow
+25,2.216286,transmissor->receptor,"PSH, ACK",9653,1,1,502,64256,ZeroWindowProbe
+26,2.217290,receptor->transmissor,ACK,1,9653,0,0,0,ZeroWindow; ZeroWindowProbeAck
+27,2.616286,transmissor->receptor,"PSH, ACK",9653,1,1,502,64256,ZeroWindowProbe
+28,2.617290,receptor->transmissor,ACK,1,9653,0,0,0,ZeroWindow; ZeroWindowProbeAck
+29,3.416286,transmissor->receptor,"PSH, ACK",9653,1,1,502,64256,ZeroWindowProbe
+30,3.417290,receptor->transmissor,ACK,1,9653,0,0,0,ZeroWindow; ZeroWindowProbeAck
+31,5.013156,receptor->transmissor,ACK,1,9653,0,1460,1460,Window Update
+32,5.014160,transmissor->receptor,"PSH, ACK",9653,1,1460,502,64256,Window Full
+33,5.015282,receptor->transmissor,ACK,1,11113,0,0,0,ZeroWindow
+34,5.216286,transmissor->receptor,"PSH, ACK",11113,1,1,502,64256,ZeroWindowProbe
+35,5.217290,receptor->transmissor,ACK,1,11113,0,0,0,ZeroWindow; ZeroWindowProbeAck
+36,5.616286,transmissor->receptor,"PSH, ACK",11113,1,1,502,64256,ZeroWindowProbe
+37,5.617290,receptor->transmissor,ACK,1,11113,0,0,0,ZeroWindow; ZeroWindowProbeAck
+38,6.416286,transmissor->receptor,"PSH, ACK",11113,1,1,502,64256,ZeroWindowProbe
+39,6.417290,receptor->transmissor,ACK,1,11113,0,0,0,ZeroWindow; ZeroWindowProbeAck
+40,8.013156,receptor->transmissor,ACK,1,11113,0,1460,1460,Window Update
+41,8.014160,transmissor->receptor,"PSH, ACK",11113,1,1460,502,64256,Window Full
+42,8.015282,receptor->transmissor,ACK,1,12573,0,0,0,ZeroWindow
+43,8.216286,transmissor->receptor,"PSH, ACK",12573,1,1,502,64256,ZeroWindowProbe
+44,8.217290,receptor->transmissor,ACK,1,12573,0,0,0,ZeroWindow; ZeroWindowProbeAck
+45,8.616286,transmissor->receptor,"PSH, ACK",12573,1,1,502,64256,ZeroWindowProbe
+46,8.617290,receptor->transmissor,ACK,1,12573,0,0,0,ZeroWindow; ZeroWindowProbeAck
+47,9.416286,transmissor->receptor,"PSH, ACK",12573,1,1,502,64256,ZeroWindowProbe
+48,9.417290,receptor->transmissor,ACK,1,12573,0,0,0,ZeroWindow; ZeroWindowProbeAck
+49,11.013156,receptor->transmissor,ACK,1,12573,0,1460,1460,Window Update
+50,11.014160,transmissor->receptor,"PSH, ACK",12573,1,1460,502,64256,Window Full
+51,11.015282,receptor->transmissor,ACK,1,14033,0,0,0,ZeroWindow
+52,11.216286,transmissor->receptor,"PSH, ACK",14033,1,1,502,64256,ZeroWindowProbe
+53,11.217290,receptor->transmissor,ACK,1,14033,0,0,0,ZeroWindow; ZeroWindowProbeAck
+54,11.616286,transmissor->receptor,"PSH, ACK",14033,1,1,502,64256,ZeroWindowProbe
+55,11.617290,receptor->transmissor,ACK,1,14033,0,0,0,ZeroWindow; ZeroWindowProbeAck
+56,12.416286,transmissor->receptor,"PSH, ACK",14033,1,1,502,64256,ZeroWindowProbe
+57,12.417290,receptor->transmissor,ACK,1,14033,0,0,0,ZeroWindow; ZeroWindowProbeAck
+58,14.013156,receptor->transmissor,ACK,1,14033,0,1460,1460,Window Update
+59,14.014160,transmissor->receptor,"PSH, ACK",14033,1,1460,502,64256,Window Full
+60,14.015282,receptor->transmissor,ACK,1,15493,0,0,0,ZeroWindow
+61,14.216286,transmissor->receptor,"PSH, ACK",15493,1,1,502,64256,ZeroWindowProbe
+62,14.217290,receptor->transmissor,ACK,1,15493,0,0,0,ZeroWindow; ZeroWindowProbeAck
+63,14.616286,transmissor->receptor,"PSH, ACK",15493,1,1,502,64256,ZeroWindowProbe
+64,14.617290,receptor->transmissor,ACK,1,15493,0,0,0,ZeroWindow; ZeroWindowProbeAck
+65,15.013156,receptor->transmissor,ACK,1,15493,0,7300,7300,Window Update
+66,15.014160,transmissor->receptor,"PSH, ACK",15493,1,1460,502,64256,
+67,15.014282,transmissor->receptor,"PSH, ACK",16953,1,1460,502,64256,
+68,15.014403,transmissor->receptor,"PSH, ACK",18413,1,1460,502,64256,
+69,15.014524,transmissor->receptor,"PSH, ACK",19873,1,1460,502,64256,
+70,15.014645,transmissor->receptor,"PSH, ACK",21333,1,1460,502,64256,Window Full
+71,15.015282,receptor->transmissor,ACK,1,16953,0,5840,5840,
+72,15.015402,receptor->transmissor,ACK,1,18413,0,5840,5840,
+73,15.015524,receptor->transmissor,ACK,1,19873,0,5840,5840,
+74,15.015645,receptor->transmissor,ACK,1,21333,0,5840,5840,
+75,15.015766,receptor->transmissor,ACK,1,22793,0,5840,5840,
+76,15.016407,transmissor->receptor,"PSH, ACK",22793,1,1460,502,64256,
+77,15.016528,transmissor->receptor,"PSH, ACK",24253,1,1460,502,64256,
+78,15.016649,transmissor->receptor,"PSH, ACK",25713,1,1460,502,64256,
+79,15.016770,transmissor->receptor,"PSH, ACK",27173,1,1460,502,64256,Window Full
+80,15.017528,receptor->transmissor,ACK,1,24253,0,5840,5840,
+81,15.017649,receptor->transmissor,ACK,1,25713,0,5840,5840,
+82,15.017770,receptor->transmissor,ACK,1,27173,0,5840,5840,
+83,15.017892,receptor->transmissor,ACK,1,28633,0,5840,5840,
+84,15.018532,transmissor->receptor,"PSH, ACK",28633,1,1460,502,64256,
+85,15.018654,transmissor->receptor,"PSH, ACK",30093,1,1460,502,64256,
+86,15.018774,transmissor->receptor,"PSH, ACK",31553,1,1460,502,64256,
+87,15.018896,transmissor->receptor,"PSH, ACK",33013,1,1460,502,64256,Window Full
+88,15.019654,receptor->transmissor,ACK,1,30093,0,5840,5840,
+89,15.019775,receptor->transmissor,ACK,1,31553,0,5840,5840,
+90,15.019896,receptor->transmissor,ACK,1,33013,0,5840,5840,
+91,15.020017,receptor->transmissor,ACK,1,34473,0,5840,5840,
+92,15.020658,transmissor->receptor,"PSH, ACK",34473,1,1460,502,64256,
+93,15.020779,transmissor->receptor,"PSH, ACK",35933,1,1460,502,64256,
+94,15.020900,transmissor->receptor,"PSH, ACK",37393,1,1460,502,64256,
+95,15.021021,transmissor->receptor,"PSH, ACK",38853,1,1460,502,64256,Window Full
+96,15.021779,receptor->transmissor,ACK,1,35933,0,5840,5840,
+97,15.021900,receptor->transmissor,ACK,1,37393,0,5840,5840,
+98,15.022021,receptor->transmissor,ACK,1,38853,0,5840,5840,
+99,15.022142,receptor->transmissor,ACK,1,40313,0,5840,5840,
+100,15.022783,transmissor->receptor,"PSH, ACK",40313,1,1460,502,64256,
+101,15.022904,transmissor->receptor,"PSH, ACK",41773,1,1460,502,64256,
+102,15.023026,transmissor->receptor,"PSH, ACK",43233,1,1460,502,64256,
+103,15.023147,transmissor->receptor,"PSH, ACK",44693,1,1460,502,64256,Window Full
+104,15.023904,receptor->transmissor,ACK,1,41773,0,5840,5840,
+105,15.024026,receptor->transmissor,ACK,1,43233,0,5840,5840,
+106,15.024146,receptor->transmissor,ACK,1,44693,0,5840,5840,
+107,15.024268,receptor->transmissor,ACK,1,46153,0,5840,5840,
+108,15.024908,transmissor->receptor,"PSH, ACK",46153,1,1460,502,64256,
+109,15.025030,transmissor->receptor,"PSH, ACK",47613,1,1460,502,64256,
+110,15.025151,transmissor->receptor,"PSH, ACK",49073,1,1460,502,64256,
+111,15.025272,transmissor->receptor,"PSH, ACK",50533,1,1460,502,64256,Window Full
+112,15.026030,receptor->transmissor,ACK,1,47613,0,5840,5840,
+113,15.026151,receptor->transmissor,ACK,1,49073,0,5840,5840,
+114,15.026272,receptor->transmissor,ACK,1,50533,0,5840,5840,
+115,15.026393,receptor->transmissor,ACK,1,51993,0,5840,5840,
+116,15.027034,transmissor->receptor,"PSH, ACK",51993,1,1460,502,64256,
+117,15.027155,transmissor->receptor,"PSH, ACK",53453,1,1460,502,64256,
+118,15.027276,transmissor->receptor,"PSH, ACK",54913,1,1460,502,64256,
+119,15.027398,transmissor->receptor,"PSH, ACK",56373,1,1460,502,64256,Window Full
+120,15.028155,receptor->transmissor,ACK,1,53453,0,5840,5840,
+121,15.028276,receptor->transmissor,ACK,1,54913,0,5840,5840,
+122,15.028397,receptor->transmissor,ACK,1,56373,0,5840,5840,
+123,15.028519,receptor->transmissor,ACK,1,57833,0,5840,5840,
+124,15.029160,transmissor->receptor,"PSH, ACK",57833,1,1460,502,64256,
+125,15.029281,transmissor->receptor,"PSH, ACK",59293,1,1460,502,64256,
+126,15.029402,transmissor->receptor,"PSH, ACK",60753,1,1460,502,64256,
+127,15.029523,transmissor->receptor,"PSH, ACK",62213,1,1460,502,64256,Window Full
+128,15.030280,receptor->transmissor,ACK,1,59293,0,5840,5840,
+129,15.030402,receptor->transmissor,ACK,1,60753,0,5840,5840,
+130,15.030523,receptor->transmissor,ACK,1,62213,0,5840,5840,
+131,15.030644,receptor->transmissor,ACK,1,63673,0,5840,5840,
+132,15.031285,transmissor->receptor,"PSH, ACK",63673,1,1460,502,64256,
+133,15.031406,transmissor->receptor,"PSH, ACK",65133,1,1460,502,64256,
+134,15.031527,transmissor->receptor,"PSH, ACK",66593,1,1460,502,64256,
+135,15.031648,transmissor->receptor,"PSH, ACK",68053,1,1460,502,64256,Window Full
+136,15.032406,receptor->transmissor,ACK,1,65133,0,5840,5840,
+137,15.032527,receptor->transmissor,ACK,1,66593,0,5840,5840,
+138,15.032648,receptor->transmissor,ACK,1,68053,0,5840,5840,
+139,15.032770,receptor->transmissor,ACK,1,69513,0,5840,5840,
+140,15.033410,transmissor->receptor,"PSH, ACK",69513,1,1460,502,64256,
+141,15.033532,transmissor->receptor,"PSH, ACK",70973,1,1460,502,64256,
+142,15.033652,transmissor->receptor,"PSH, ACK",72433,1,1460,502,64256,
+143,15.033774,transmissor->receptor,"PSH, ACK",73893,1,1460,502,64256,Window Full
+144,15.034532,receptor->transmissor,ACK,1,70973,0,5840,5840,
+145,15.034653,receptor->transmissor,ACK,1,72433,0,5840,5840,
+146,15.034774,receptor->transmissor,ACK,1,73893,0,5840,5840,
+147,15.034895,receptor->transmissor,ACK,1,75353,0,5840,5840,
+148,15.035536,transmissor->receptor,"PSH, ACK",75353,1,1460,502,64256,
+149,15.035657,transmissor->receptor,"PSH, ACK",76813,1,1460,502,64256,
+150,15.035778,transmissor->receptor,"PSH, ACK",78273,1,1460,502,64256,
+151,15.035899,transmissor->receptor,"PSH, ACK",79733,1,1460,502,64256,Window Full
+152,15.036657,receptor->transmissor,ACK,1,76813,0,5840,5840,
+153,15.036778,receptor->transmissor,ACK,1,78273,0,5840,5840,
+154,15.036899,receptor->transmissor,ACK,1,79733,0,5840,5840,
+155,15.037020,receptor->transmissor,ACK,1,81193,0,5840,5840,
+156,15.037661,transmissor->receptor,"PSH, ACK",81193,1,1460,502,64256,
+157,15.037782,transmissor->receptor,"PSH, ACK",82653,1,1460,502,64256,
+158,15.037904,transmissor->receptor,"PSH, ACK",84113,1,1460,502,64256,
+159,15.038025,transmissor->receptor,"PSH, ACK",85573,1,1460,502,64256,Window Full
+160,15.038782,receptor->transmissor,ACK,1,82653,0,5840,5840,
+161,15.038904,receptor->transmissor,ACK,1,84113,0,5840,5840,
+162,15.039024,receptor->transmissor,ACK,1,85573,0,5840,5840,
+163,15.039146,receptor->transmissor,ACK,1,87033,0,5840,5840,
+164,15.039787,transmissor->receptor,"PSH, ACK",87033,1,1460,502,64256,
+165,15.039908,transmissor->receptor,"PSH, ACK",88493,1,1460,502,64256,
+166,15.040029,transmissor->receptor,"PSH, ACK",89953,1,1460,502,64256,
+167,15.040150,transmissor->receptor,"PSH, ACK",91413,1,1460,502,64256,Window Full
+168,15.040908,receptor->transmissor,ACK,1,88493,0,5840,5840,
+169,15.041029,receptor->transmissor,ACK,1,89953,0,5840,5840,
+170,15.041150,receptor->transmissor,ACK,1,91413,0,5840,5840,
+171,15.041271,receptor->transmissor,ACK,1,92873,0,5840,5840,
+172,15.041912,transmissor->receptor,"PSH, ACK",92873,1,1460,502,64256,
+173,15.042033,transmissor->receptor,"PSH, ACK",94333,1,1460,502,64256,
+174,15.042154,transmissor->receptor,"PSH, ACK",95793,1,1460,502,64256,
+175,15.042276,transmissor->receptor,"PSH, ACK",97253,1,1460,502,64256,Window Full
+176,15.043033,receptor->transmissor,ACK,1,94333,0,5840,5840,
+177,15.043154,receptor->transmissor,ACK,1,95793,0,5840,5840,
+178,15.043276,receptor->transmissor,ACK,1,97253,0,5840,5840,
+179,15.043397,receptor->transmissor,ACK,1,98713,0,5840,5840,
+180,15.044038,transmissor->receptor,"PSH, ACK",98713,1,1288,502,64256,
+181,15.045145,receptor->transmissor,ACK,1,100001,0,5840,5840,
+182,15.046149,transmissor->receptor,"FIN, ACK",100001,1,0,502,64256,
+183,15.047154,receptor->transmissor,ACK,1,100002,0,7300,7300,
+184,15.047254,receptor->transmissor,"FIN, ACK",1,100002,0,8192,8192,
+185,15.048258,transmissor->receptor,ACK,100002,2,0,502,64256,

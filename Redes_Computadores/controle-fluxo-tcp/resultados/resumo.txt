@@ -1,0 +1,92 @@
+== Q1: handshake ==
+SYN (transmissor): Window=64240  WS shift=7 (fator 128)
+SYN-ACK (receptor): Window=8192  WS shift=0 (fator 1)
+Depois do handshake: transmissor Window=502 -> calc 64256; receptor Window=N -> calc N*1
+
+== Q2/Q3: evolução da janela no início ==
+    1   0.010000    192.168.0.10:54012 -> 192.168.0.20:5000    [SYN] Seq=0 Ack=0 Win=64240 (calc 64240) Len=0
+    2   0.011005     192.168.0.20:5000 -> 192.168.0.10:54012   [SYN, ACK] Seq=0 Ack=1 Win=8192 (calc 8192) Len=0
+    3   0.012010    192.168.0.10:54012 -> 192.168.0.20:5000    [ACK] Seq=1 Ack=1 Win=502 (calc 64256) Len=0
+    4   0.012015    192.168.0.10:54012 -> 192.168.0.20:5000    [PSH, ACK] Seq=1 Ack=1 Win=502 (calc 64256) Len=1460
+    5   0.012136    192.168.0.10:54012 -> 192.168.0.20:5000    [PSH, ACK] Seq=1461 Ack=1 Win=502 (calc 64256) Len=1460
+    6   0.012257    192.168.0.10:54012 -> 192.168.0.20:5000    [PSH, ACK] Seq=2921 Ack=1 Win=502 (calc 64256) Len=1460
+    7   0.012378    192.168.0.10:54012 -> 192.168.0.20:5000    [PSH, ACK] Seq=4381 Ack=1 Win=502 (calc 64256) Len=1460
+    8   0.012499    192.168.0.10:54012 -> 192.168.0.20:5000    [PSH, ACK] Seq=5841 Ack=1 Win=502 (calc 64256) Len=1460
+    9   0.013136     192.168.0.20:5000 -> 192.168.0.10:54012   [ACK] Seq=1 Ack=1461 Win=6732 (calc 6732) Len=0
+   10   0.013257     192.168.0.20:5000 -> 192.168.0.10:54012   [ACK] Seq=1 Ack=2921 Win=5272 (calc 5272) Len=0
+   11   0.013378     192.168.0.20:5000 -> 192.168.0.10:54012   [ACK] Seq=1 Ack=4381 Win=3812 (calc 3812) Len=0
+   12   0.013499     192.168.0.20:5000 -> 192.168.0.10:54012   [ACK] Seq=1 Ack=5841 Win=2352 (calc 2352) Len=0
+   13   0.013620     192.168.0.20:5000 -> 192.168.0.10:54012   [ACK] Seq=1 Ack=7301 Win=892 (calc 892) Len=0
+   14   0.214625    192.168.0.10:54012 -> 192.168.0.20:5000    [TCP Window Full] [PSH, ACK] Seq=7301 Ack=1 Win=502 (calc 64256) Len=892
+   15   0.215700     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP ZeroWindow] [ACK] Seq=1 Ack=8193 Win=0 (calc 0) Len=0
+   16   0.416705    192.168.0.10:54012 -> 192.168.0.20:5000    [TCP ZeroWindowProbe] [PSH, ACK] Seq=8193 Ack=1 Win=502 (calc 64256) Len=1
+   17   0.417709     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP ZeroWindow] [TCP ZeroWindowProbeAck] [ACK] Seq=1 Ack=8193 Win=0 (calc 0) Len=0
+   18   0.816705    192.168.0.10:54012 -> 192.168.0.20:5000    [TCP ZeroWindowProbe] [PSH, ACK] Seq=8193 Ack=1 Win=502 (calc 64256) Len=1
+   19   0.817709     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP ZeroWindow] [TCP ZeroWindowProbeAck] [ACK] Seq=1 Ack=8193 Win=0 (calc 0) Len=0
+   20   1.616705    192.168.0.10:54012 -> 192.168.0.20:5000    [TCP ZeroWindowProbe] [PSH, ACK] Seq=8193 Ack=1 Win=502 (calc 64256) Len=1
+   21   1.617709     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP ZeroWindow] [TCP ZeroWindowProbeAck] [ACK] Seq=1 Ack=8193 Win=0 (calc 0) Len=0
+   22   2.013156     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP Window Update] [ACK] Seq=1 Ack=8193 Win=1460 (calc 1460) Len=0
+
+Primeiro ZeroWindow: quadro 15 em t=0.215700s
+Totais: 185 quadros, 23 ZeroWindow, 17 ZeroWindowProbe, 6 Window Update, 20 Window Full
+Segmentos de dados (>1 byte) enviados com janela anunciada = 0: 0
+
+== Q4: sondas e intervalos (reinicia a cada Window Update) ==
+  quadro    16 t=    0.417s Seq=8193
+  quadro    18 t=    0.817s Seq=8193  +0.400s desde a anterior
+  quadro    20 t=    1.617s Seq=8193  +0.800s desde a anterior
+  quadro    22 t=    2.013s Window Update -> 1460
+  quadro    25 t=    2.216s Seq=9653
+  quadro    27 t=    2.616s Seq=9653  +0.400s desde a anterior
+  quadro    29 t=    3.416s Seq=9653  +0.800s desde a anterior
+  quadro    31 t=    5.013s Window Update -> 1460
+  quadro    34 t=    5.216s Seq=11113
+  quadro    36 t=    5.616s Seq=11113  +0.400s desde a anterior
+  quadro    38 t=    6.416s Seq=11113  +0.800s desde a anterior
+  quadro    40 t=    8.013s Window Update -> 1460
+  quadro    43 t=    8.216s Seq=12573
+  quadro    45 t=    8.616s Seq=12573  +0.400s desde a anterior
+  quadro    47 t=    9.416s Seq=12573  +0.800s desde a anterior
+  quadro    49 t=   11.013s Window Update -> 1460
+  quadro    52 t=   11.216s Seq=14033
+  quadro    54 t=   11.616s Seq=14033  +0.400s desde a anterior
+  quadro    56 t=   12.416s Seq=14033  +0.800s desde a anterior
+  quadro    58 t=   14.013s Window Update -> 1460
+  quadro    61 t=   14.216s Seq=15493
+  quadro    63 t=   14.616s Seq=15493  +0.400s desde a anterior
+  quadro    65 t=   15.013s Window Update -> 7300
+
+== Q5: Window Update quando o receptor passa a ler rápido ==
+   62  14.217290     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP ZeroWindow] [TCP ZeroWindowProbeAck] [ACK] Seq=1 Ack=15493 Win=0 (calc 0) Len=0
+   63  14.616286    192.168.0.10:54012 -> 192.168.0.20:5000    [TCP ZeroWindowProbe] [PSH, ACK] Seq=15493 Ack=1 Win=502 (calc 64256) Len=1
+   64  14.617290     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP ZeroWindow] [TCP ZeroWindowProbeAck] [ACK] Seq=1 Ack=15493 Win=0 (calc 0) Len=0
+   65  15.013156     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP Window Update] [ACK] Seq=1 Ack=15493 Win=7300 (calc 7300) Len=0
+   66  15.014160    192.168.0.10:54012 -> 192.168.0.20:5000    [PSH, ACK] Seq=15493 Ack=1 Win=502 (calc 64256) Len=1460
+   67  15.014282    192.168.0.10:54012 -> 192.168.0.20:5000    [PSH, ACK] Seq=16953 Ack=1 Win=502 (calc 64256) Len=1460
+   68  15.014403    192.168.0.10:54012 -> 192.168.0.20:5000    [PSH, ACK] Seq=18413 Ack=1 Win=502 (calc 64256) Len=1460
+   69  15.014524    192.168.0.10:54012 -> 192.168.0.20:5000    [PSH, ACK] Seq=19873 Ack=1 Win=502 (calc 64256) Len=1460
+   70  15.014645    192.168.0.10:54012 -> 192.168.0.20:5000    [TCP Window Full] [PSH, ACK] Seq=21333 Ack=1 Win=502 (calc 64256) Len=1460
+   71  15.015282     192.168.0.20:5000 -> 192.168.0.10:54012   [ACK] Seq=1 Ack=16953 Win=5840 (calc 5840) Len=0
+   72  15.015402     192.168.0.20:5000 -> 192.168.0.10:54012   [ACK] Seq=1 Ack=18413 Win=5840 (calc 5840) Len=0
+   73  15.015524     192.168.0.20:5000 -> 192.168.0.10:54012   [ACK] Seq=1 Ack=19873 Win=5840 (calc 5840) Len=0
+   74  15.015645     192.168.0.20:5000 -> 192.168.0.10:54012   [ACK] Seq=1 Ack=21333 Win=5840 (calc 5840) Len=0
+
+== Q7: ACKs do receptor durante a janela zero (exemplo de um ciclo) ==
+   13   0.013620     192.168.0.20:5000 -> 192.168.0.10:54012   [ACK] Seq=1 Ack=7301 Win=892 (calc 892) Len=0
+   14   0.214625    192.168.0.10:54012 -> 192.168.0.20:5000    [TCP Window Full] [PSH, ACK] Seq=7301 Ack=1 Win=502 (calc 64256) Len=892
+   15   0.215700     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP ZeroWindow] [ACK] Seq=1 Ack=8193 Win=0 (calc 0) Len=0
+   16   0.416705    192.168.0.10:54012 -> 192.168.0.20:5000    [TCP ZeroWindowProbe] [PSH, ACK] Seq=8193 Ack=1 Win=502 (calc 64256) Len=1
+   17   0.417709     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP ZeroWindow] [TCP ZeroWindowProbeAck] [ACK] Seq=1 Ack=8193 Win=0 (calc 0) Len=0
+   18   0.816705    192.168.0.10:54012 -> 192.168.0.20:5000    [TCP ZeroWindowProbe] [PSH, ACK] Seq=8193 Ack=1 Win=502 (calc 64256) Len=1
+   19   0.817709     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP ZeroWindow] [TCP ZeroWindowProbeAck] [ACK] Seq=1 Ack=8193 Win=0 (calc 0) Len=0
+   20   1.616705    192.168.0.10:54012 -> 192.168.0.20:5000    [TCP ZeroWindowProbe] [PSH, ACK] Seq=8193 Ack=1 Win=502 (calc 64256) Len=1
+   21   1.617709     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP ZeroWindow] [TCP ZeroWindowProbeAck] [ACK] Seq=1 Ack=8193 Win=0 (calc 0) Len=0
+   22   2.013156     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP Window Update] [ACK] Seq=1 Ack=8193 Win=1460 (calc 1460) Len=0
+   23   2.014160    192.168.0.10:54012 -> 192.168.0.20:5000    [TCP Window Full] [PSH, ACK] Seq=8193 Ack=1 Win=502 (calc 64256) Len=1460
+   24   2.015282     192.168.0.20:5000 -> 192.168.0.10:54012   [TCP ZeroWindow] [ACK] Seq=1 Ack=9653 Win=0 (calc 0) Len=0
+
+== Encerramento ==
+  182  15.046149    192.168.0.10:54012 -> 192.168.0.20:5000    [FIN, ACK] Seq=100001 Ack=1 Win=502 (calc 64256) Len=0
+  183  15.047154     192.168.0.20:5000 -> 192.168.0.10:54012   [ACK] Seq=1 Ack=100002 Win=7300 (calc 7300) Len=0
+  184  15.047254     192.168.0.20:5000 -> 192.168.0.10:54012   [FIN, ACK] Seq=1 Ack=100002 Win=8192 (calc 8192) Len=0
+  185  15.048258    192.168.0.10:54012 -> 192.168.0.20:5000    [ACK] Seq=100002 Ack=2 Win=502 (calc 64256) Len=0
