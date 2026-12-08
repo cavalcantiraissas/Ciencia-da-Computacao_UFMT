@@ -117,7 +117,7 @@ int program (void) {
     //Codigo das funcoes, depois do escopo principal
     if ( !funcCode() )
         return false;
-    if ( !checkCalledFunctions() )
+    if ( !checkImplementedFunctions() )
         return false;
     gen_runtime(); //rotinas de apoio: conversao texto/numero na entrada e saida
     gen_data_section(); //Chamada do gerador de codigo para declaracao de variaveis
@@ -892,18 +892,24 @@ int funcImpl(void) {
 }
 
 /**
- * @brief Verifica, ao final da compilacao, se toda funcao chamada foi
- *        implementada (caso contrario o jal nao teria destino)
+ * @brief Verifica, ao final da compilacao, se toda funcao declarada
+ *        (prototipo) foi implementada, tenha sido chamada ou nao. A funcao
+ *        main eh verificada a parte, em checkMainFunction.
  *
  * @return int true/false
  */
-int checkCalledFunctions(void) {
+int checkImplementedFunctions(void) {
     int i, ok = true;
+    type_symbol_table_func_entry *func;
     for (i = 0; i < symbol_table_func.n_funcs; i++) {
-        if ( symbol_table_func.func[i].called && !symbol_table_func.func[i].implemented ) {
-            error("Funcao '%s' chamada mas nao implementada.", symbol_table_func.func[i].name);
-            ok = false;
-        }
+        func = &(symbol_table_func.func[i]);
+        if ( func->implemented || strcmp(func->name, "main") == 0 )
+            continue;
+        if ( func->called )
+            error("Funcao '%s' chamada mas nao implementada.", func->name);
+        else
+            error("Funcao '%s' declarada (prototipo) mas nao implementada.", func->name);
+        ok = false;
     }
     return ok;
 }

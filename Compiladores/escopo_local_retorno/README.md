@@ -16,7 +16,7 @@ Versão do compilador de C simplificado da UFMT desenvolvida como segunda etapa 
 - reconhecer `return` e armazenar o valor retornado em `rax` antes de `jr`/`ret`;
 - exigir pelo menos um `return` em toda função implementada;
 - verificar tipos incompatíveis em atribuições, parâmetros e retornos;
-- rejeitar função chamada mas não implementada;
+- rejeitar toda função declarada (protótipo) e não implementada, chamada ou não;
 - exigir uma implementação obrigatória de `int main(void)`.
 
 ## Estrutura
@@ -152,7 +152,7 @@ O compilador aceita apenas um programa com:
 3. implementação de `main`;
 4. implementação da mesma assinatura definida no protótipo;
 5. pelo menos um `return` em cada implementação;
-6. implementação obrigatória para toda função chamada;
+6. implementação obrigatória para toda função declarada, mesmo que nunca seja chamada;
 7. retorno compatível com o tipo da função;
 8. variável usada somente após declaração local ou global;
 9. atribuição aritmética compatível com o tipo da variável.

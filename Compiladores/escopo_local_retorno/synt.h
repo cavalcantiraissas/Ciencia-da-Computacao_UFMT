@@ -91,7 +91,7 @@ int callStmt(char*);
 int argument(type_symbol_table_func_entry*, int);
 int funcCode(void);
 int funcImpl(void);
-int checkCalledFunctions(void);
+int checkImplementedFunctions(void);
 int stringValue(char*);
 const char *typeName(int);
 int isNumeric(int);
