@@ -48,7 +48,12 @@ void initLex(char input_file_name[]) {
 /**
  * @brief Analisa o proximo comando no código de entrada e retorna estrutura de
  * dados com Token correspondente (ponteiro).
- * 
+ * Le o arquivo caractere a caractere e agrupa os caracteres em lexemas
+ * (numero, identificador, operador, string...). Quando le um caractere a mais
+ * para decidir o token (ex.: '<' seguido de '='), devolve-o com ungetc. Os
+ * identificadores sao comparados com a tabela key_words para separar
+ * palavras reservadas de nomes de variaveis e funcoes.
+ *
  * @return type_token* 
  */
 type_token *getToken() {

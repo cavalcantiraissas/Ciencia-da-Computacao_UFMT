@@ -27,6 +27,23 @@
  * locais e parametros sao acessados por [rbp-k] / [rbp+k] (o campo asm_name
  * da TSL guarda "rbp-k" ou "rbp+k"). Como cada chamada cria um novo frame, as
  * ativacoes recursivas nao compartilham locais nem parametros.
+ *
+ * Exemplo (testes/recursao_local.cc): durante fsoma(5) -> fsoma(4), a pilha
+ * fica assim (enderecos diminuindo para baixo):
+ *
+ *     n = 5                 <- [rbp+16] de fsoma(5)
+ *     retorno para main
+ *     rbp de main           <- rbp de fsoma(5)
+ *     n1 = 4, r = 0         <- [rbp-8], [rbp-16] de fsoma(5)
+ *     n = 4                 <- [rbp+16] de fsoma(4)
+ *     retorno para fsoma(5)
+ *     rbp de fsoma(5)       <- rbp de fsoma(4)
+ *     n1, r de fsoma(4)
+ *
+ * O mesmo codigo [rbp+16] le 5 numa ativacao e 4 na outra, porque rbp aponta
+ * para frames diferentes. Quando fsoma(4) retorna, o epilogo restaura o rbp
+ * de fsoma(5) e os valores dela continuam la. Com variaveis globais fixas
+ * (versao anterior), a chamada recursiva sobrescrevia n e r.
  */
 
 // Inclusao do cabecalho
@@ -214,7 +231,10 @@ void genFloatNum(char num_string[MAX_TOKEN]) {
 
 /**
  * @brief Funcao que gera codigo para empilhar na memoria o CONTEUDO de uma
- * variavel (e nao apenas o seu endereco).
+ * variavel (e nao apenas o seu endereco). O operando vem do asm_name da
+ * tabela de simbolos: um rotulo para global (ex.: [x]) ou uma posicao no
+ * frame para local e parametro (ex.: [rbp-8]). O gerador nao precisa saber
+ * qual dos dois casos eh; isso ja foi resolvido no sintatico.
  *
  * @param lexeme_of_id nome da variavel (registrada na tabela de simbolos)
  * @param type tipo da variavel (INT, FLOAT ou CHAR)

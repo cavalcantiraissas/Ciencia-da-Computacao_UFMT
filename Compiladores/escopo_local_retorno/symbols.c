@@ -14,6 +14,20 @@
 //int symfuncspos = 0; //Sera usado posteriormente
 //int stack_pos = 0;
 
+/*
+ * Tabelas usadas pelo compilador:
+ *   - TSG (global_symbol_table_variables): variaveis declaradas antes do
+ *     begin principal. Existem durante todo o programa e viram rotulos na
+ *     secao .data do Assembly.
+ *   - TSL (local_table de cada funcao): parametros e variaveis locais de uma
+ *     funcao. Criada quando o sintatico entra na implementacao da funcao e
+ *     apagada quando sai. Guarda, para cada nome, o deslocamento em relacao
+ *     a rbp dentro do frame.
+ *   - TSF (symbol_table_func): prototipos das funcoes (tipo, parametros,
+ *     label), usada para conferir chamadas e implementacoes.
+ *   - tabela de strings: constantes string do programa (str0, str1, ...).
+ */
+
 //Variaveis globais
 type_symbol_table_variables global_symbol_table_variables;
 type_symbol_table_string symbol_table_string;
@@ -328,6 +342,17 @@ void printSTLocal(type_symbol_table_func_entry *func, type_symbol_table_variable
     }
 }
 
+/**
+ * @brief Busca um nome seguindo as regras de escopo: primeiro na TSL da
+ * funcao que esta sendo compilada e, se nao achar, na TSG. Eh isso que faz o
+ * shadowing funcionar: um local com o mesmo nome de uma global eh encontrado
+ * antes e esconde a global dentro da funcao. Como so a TSL da funcao atual eh
+ * consultada, uma funcao nao enxerga os locais de outra.
+ *
+ * @param name nome procurado
+ * @param local TSL ativa (NULL fora de funcao)
+ * @return type_symbol_table_entry* simbolo encontrado, ou NULL
+ */
 type_symbol_table_entry *sym_find_visible(char *name, type_symbol_table_variables *local) {
     type_symbol_table_entry *found = NULL;
     if (local != NULL)
@@ -337,6 +362,13 @@ type_symbol_table_entry *sym_find_visible(char *name, type_symbol_table_variable
     return found;
 }
 
+/**
+ * @brief Cria uma TSL vazia para a funcao e a coloca no inicio da lista
+ * encadeada local_table (entrada no escopo da funcao).
+ *
+ * @param func funcao cuja implementacao comeca
+ * @return type_symbol_table_variables* nova TSL, ou NULL se faltar memoria
+ */
 type_symbol_table_variables *sym_local_push(type_symbol_table_func_entry *func) {
     type_symbol_table_variables *local = (type_symbol_table_variables*)malloc(sizeof(type_symbol_table_variables));
     if (local == NULL) {
@@ -349,6 +381,12 @@ type_symbol_table_variables *sym_local_push(type_symbol_table_func_entry *func) 
     return local;
 }
 
+/**
+ * @brief Remove a TSL do inicio da lista e libera a memoria (saida do escopo
+ * da funcao).
+ *
+ * @param func funcao cuja implementacao terminou
+ */
 void sym_local_pop(type_symbol_table_func_entry *func) {
     type_symbol_table_variables *local = func->local_table;
     if (local != NULL) {

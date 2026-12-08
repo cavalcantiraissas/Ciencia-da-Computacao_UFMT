@@ -11,14 +11,31 @@
 #include "synt.h"
 #include <stdarg.h>
 
+/*
+ * Visao geral
+ * -----------
+ * O compilador faz uma unica passada sobre o codigo fonte. O sintatico eh
+ * quem comanda: ele pede tokens ao lexico (getToken) e, enquanto reconhece
+ * cada construcao da gramatica, ja faz as verificacoes semanticas (tipos,
+ * variaveis declaradas, regras das funcoes) e chama o gerador para escrever
+ * o Assembly correspondente. Isso eh a traducao dirigida pela sintaxe.
+ *
+ * O analisador eh descendente recursivo preditivo: cada nao terminal da
+ * gramatica (ver synt.h) virou uma funcao, e a escolha da regra eh feita
+ * olhando apenas o proximo token (lookahead), como numa gramatica LL(1).
+ *
+ * Fluxo: main() -> program() -> declarations / statements / funcCode.
+ * As tabelas de simbolos ficam em symbols.c e o gerador em gen.c.
+ */
+
 // Variaveis globais
-type_token *lookahead;
+type_token *lookahead; //proximo token da entrada, ainda nao consumido
 int n_errors = 0; //Quantidade de erros encontrados na compilacao
-int in_function = false;
+int in_function = false; //true dentro do corpo de uma funcao: declaracoes vao para a TSL
 int print_tables = false; //opcao -ts: imprime as tabelas de simbolos (DEBUG)
-type_symbol_table_variables *active_local = NULL;
-type_symbol_table_func_entry *active_func = NULL;
-int active_function_has_return = false;
+type_symbol_table_variables *active_local = NULL; //TSL da funcao em compilacao (NULL fora de funcao)
+type_symbol_table_func_entry *active_func = NULL; //funcao em compilacao (usada pelo return)
+int active_function_has_return = false; //existe algum return no texto da funcao?
 //true se o ultimo comando (ou bloco) reconhecido garante a execucao de um
 //return em todos os caminhos (ver statements, ifStmt e whileStmt)
 int stmt_returns = false;
@@ -80,7 +97,9 @@ const char *currentLexeme(void) {
 }
 
 /**
- * @brief Verifica se o proximo caracter (a frente) na cadeia eh o esperado
+ * @brief Verifica se o proximo caracter (a frente) na cadeia eh o esperado.
+ * Se for, consome o token e ja le o seguinte; eh a unica forma de avancar
+ * na entrada, por isso todas as regras usam match para os terminais.
  *
  * @param token_tag (int) codigo do token a ser verificado
  * @return int true/false
@@ -98,6 +117,10 @@ int match(int token_tag) {
 /**
  * @brief Regra de derivacao inicial:
  *        program -> declarations begin statements end func_code
+ *        Ordem do programa: variaveis globais e prototipos (TSG e TSF),
+ *        escopo principal begin ... end, e por fim as implementacoes das
+ *        funcoes. No Assembly, o escopo principal roda primeiro, chama a
+ *        main e encerra o programa; o codigo das funcoes vem depois.
  * @return int true/false
  */
 int program (void) {
@@ -121,6 +144,7 @@ int program (void) {
     //Codigo das funcoes, depois do escopo principal
     if ( !funcCode() )
         return false;
+    //So da para saber se faltou alguma implementacao depois de ler o arquivo todo
     if ( !checkImplementedFunctions() )
         return false;
     gen_runtime(); //rotinas de apoio: conversao texto/numero na entrada e saida
@@ -175,6 +199,11 @@ int declaration (void) {
 
 /**
  * @brief Regra de derivacao da declaracao de variavel: declarationV -> ';'
+ *        A mesma regra serve para globais e locais; o que muda eh a tabela.
+ *        Fora de funcao a variavel vai para a TSG e vira um rotulo na secao
+ *        .data. Dentro de funcao vai para a TSL e ganha um espaco no frame.
+ *        Um local pode ter o mesmo nome de uma global (shadowing), mas nao
+ *        de outro local ou parametro da mesma funcao.
  *
  * @param name nome da variavel
  * @param type tipo da variavel
@@ -343,7 +372,11 @@ int statements (void) {
 }
 
 /**
- * @brief Regra de derivacao que processa os comandos
+ * @brief Regra de derivacao que processa os comandos. O primeiro token
+ *        decide qual comando eh (read, write, if, while, return ou id),
+ *        sem precisar voltar atras na entrada.
+ *        Toda variavel eh buscada com sym_find_visible: primeiro na TSL da
+ *        funcao atual, depois na TSG.
  *
  * @return int true se reconheceu um comando; false no fim de escopo ('}'),
  *         no fim de arquivo ou em erro
@@ -445,6 +478,15 @@ int block(void) {
  *        if '(' B ')' block [ else block ]
  *        O if so garante um return se tiver else e os dois blocos garantirem.
  *
+ *        Codigo gerado:
+ *            <B>                ;deixa 0 ou 1 na pilha
+ *            jz label_else      ;condicao falsa: pula o bloco do if
+ *            <bloco do if>
+ *            jmp label_end      ;(so com else)
+ *          label_else:
+ *            <bloco do else>
+ *          label_end:
+ *
  * @return int true se todas as derivacoes internas foram reconhecidas
  */
 int ifStmt(void) {
@@ -488,6 +530,14 @@ int ifStmt(void) {
  * @brief Regra de derivacao do comando WHILE:
  *        while '(' B ')' block
  *        O while nunca garante um return: o bloco pode nao ser executado.
+ *
+ *        Codigo gerado:
+ *          label_begin:
+ *            <B>
+ *            jz label_end       ;condicao falsa: sai do laco
+ *            <bloco>
+ *            jmp label_begin    ;volta para testar de novo
+ *          label_end:
  *
  * @return int true se todas as derivacoes internas foram reconhecidas
  */
@@ -867,6 +917,14 @@ int funcImpl(void) {
             return false;
         }
     }
+    //Daqui em diante o cabecalho bate com o prototipo. Passos:
+    // 1. cria a TSL da funcao (entrada no escopo local);
+    // 2. coloca os parametros na TSL, com o deslocamento de cada um;
+    // 3. gera o label e o preambulo (push rbp / mov rbp, rsp);
+    // 4. le as declaracoes locais e reserva o espaco delas (sub rsp);
+    // 5. compila os comandos do corpo;
+    // 6. gera o epilogo e remove a TSL (saida do escopo local);
+    // 7. confere se todos os caminhos executam um return.
     func->implemented = true;
     active_local = sym_local_push(func);
     active_func = func;
@@ -904,10 +962,14 @@ int funcImpl(void) {
     if ( !match(END) )
         return false;
     in_function = false;
+    //Todo return desvia para este label, onde fica o unico epilogo da funcao
     gen_label(active_function_end_label);
     gen_func_end(func->name);
     if (print_tables)
         printSTLocal(func, active_local); //a TSL eh removida logo a seguir
+    //Fim do escopo local: os nomes da funcao deixam de ser visiveis. A TSL
+    //so existe durante a compilacao; em execucao quem guarda os valores eh o
+    //frame, criado de novo a cada chamada.
     sym_local_pop(func);
     active_local = NULL;
     active_func = NULL;
@@ -1180,6 +1242,17 @@ int boolOperator(int *operator) {
 /* Elaborada nas primeiras aulas. Retornam o tipo da expressao reconhecida  */
 /* (EXPR_INT, EXPR_FLOAT ou EXPR_BOOL, este ultimo apenas entre           */
 /* parenteses), ou false em caso de erro.                                   */
+/*                                                                          */
+/* A regra natural E -> E + T tem recursao a esquerda, que faria E()       */
+/* chamar E() sem consumir nada. Por isso ela foi reescrita como           */
+/* E -> T ER e ER -> + T ER | vazio (o mesmo para T e TR). A precedencia   */
+/* sai da propria gramatica: '*' e '/' ficam em T, mais perto de F, e por  */
+/* isso sao resolvidos antes de '+' e '-'.                                  */
+/*                                                                          */
+/* O codigo gerado eh de maquina de pilha: cada operando eh empilhado e    */
+/* cada operador desempilha dois valores e empilha o resultado, na ordem   */
+/* da notacao pos-fixa. Ex.: a + b * 2  ->  push a, push b, push 2, mult,  */
+/* add.                                                                     */
 int E() {
     int kind;
     kind = T();
@@ -1375,6 +1448,9 @@ int main(int argc, char *argv[]) {
  * @brief Regra de derivacao do comando RETURN:
  *        return E ';'
  *        O tipo da expressao deve ser compativel com o tipo da funcao.
+ *        O valor calculado fica no topo da pilha; ele vai para rax (o $v0
+ *        do MIPS) e o codigo salta para o epilogo da funcao, que desfaz o
+ *        frame e volta ao chamador.
  *
  * @return int true se todas as derivacoes internas foram reconhecidas
  */
@@ -1410,6 +1486,13 @@ int returnStmt(void) {
     return match(SEMICOLON);
 }
 
+/**
+ * @brief Verifica a funcao main obrigatoria: declarada, sem parametros, do
+ *        tipo int e implementada. Eh chamada depois de program(), quando o
+ *        arquivo inteiro ja foi lido.
+ *
+ * @return int true/false
+ */
 int checkMainFunction(void) {
     type_symbol_table_func_entry *main_func = sym_func_find("main");
     if (main_func == NULL) {
