@@ -1,17 +1,21 @@
 int x;
-int dobro(int n);
+float metade(int n);
 int main();
 
 begin
-    x = 3;
+    x = 7;
 end
 
-int dobro(int n) begin
-    int x;
-    x = n * 2;
+float metade(int n) begin
+    float x;
+    x = n / 2.0;
+    write x;
     return x;
 end
 
 int main() begin
+    write x;
+    write metade(5);
+    write x;
     return 0;
 end

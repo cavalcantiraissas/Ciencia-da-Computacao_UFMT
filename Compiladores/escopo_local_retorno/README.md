@@ -206,21 +206,31 @@ Execução:
 
 A opção `-ts` imprime a TSL de cada função quando a sua implementação termina de ser compilada (nome, tipo e operando `[rbp±k]` de cada parâmetro e local, além do espaço dos locais no frame) e, no fim, a TSG, a tabela de strings e a TSF.
 
-## Testes previstos
+## Testes
 
-- soma com valor de retorno;
-- retorno usado em atribuição;
-- chamada funcional dentro de expressão;
-- parâmetro com nome igual a variável global;
-- variável local com shadowing;
-- recursão com TSL encadeada;
-- ausência de `main`;
-- `main` com parâmetros;
-- tipo incompatível no `return`;
-- função sem `return`;
-- função prototipada mas não implementada;
-- variável não declarada;
-- atribuição incompatível.
+`make testes` compila todos os programas de `testes/` (devem ser aceitos) e de `testes/erros/` (devem ser rejeitados). `make executar` (ou `sh testes/rodar.sh`) monta com NASM, executa e compara a saída com o `.out` correspondente.
+
+| Teste | Verifica | Saída esperada |
+|---|---|---|
+| `return_soma.cc` | valor de retorno usado em atribuição | `30` |
+| `shadowing.cc` | `float x` local esconde o `int x` global, que não muda | `7`, `2.500000`, `2.500000`, `7` |
+| `recursao_local.cc` | local usado depois da chamada recursiva | `15` |
+| `fatorial.cc` | recursão simples | `120` |
+| `fibonacci.cc` | recursão dupla (`fib(n - 1) + fib(n - 2)`) | `0 1 1 2 3 5 8 13 21 34 55` |
+| `frame_ativacao.cc` | float, char e string locais, `read` em função, parâmetro string, chamadas aninhadas | ver `.out` |
+
+Erros novos desta etapa (em `testes/erros/`):
+
+| Teste | Mensagem |
+|---|---|
+| `proto_nunca_impl.cc` | protótipo sem implementação, mesmo sem chamada |
+| `return_so_no_if.cc` | único `return` dentro de `if` sem `else` |
+| `sem_return.cc` | função sem `return` |
+| `atrib_func_float_em_int.cc` | `int x` recebendo o retorno de função `float` |
+| `var_local_de_outra_funcao.cc` | `main` usando local de outra função |
+| `retorno_incompativel.cc` | `return` float em função `int` |
+| `sem_main.cc`, `main_com_params.cc`, `main_tipo_float.cc` | `main` ausente, com parâmetros ou com tipo diferente de `int` |
+| `func_param_ja_declarado.cc` | parâmetro repetido na mesma lista |
 
 ## Recursão com variável local
 
