@@ -14,7 +14,7 @@ Versão do compilador de C simplificado da UFMT desenvolvida como segunda etapa 
 - dar a cada ativação (inclusive recursiva) o seu próprio registro de ativação (frame) na pilha;
 - registrar parâmetros como variáveis locais;
 - reconhecer `return` e armazenar o valor retornado em `rax` antes de `jr`/`ret`;
-- exigir pelo menos um `return` em toda função implementada;
+- exigir que toda função execute um `return` em todos os caminhos;
 - verificar tipos incompatíveis em atribuições, parâmetros e retornos;
 - rejeitar toda função declarada (protótipo) e não implementada, chamada ou não;
 - exigir uma implementação obrigatória de `int main(void)`.
@@ -151,11 +151,29 @@ O compilador aceita apenas um programa com:
 2. função `main` declarada sem parâmetros e com tipo `int`;
 3. implementação de `main`;
 4. implementação da mesma assinatura definida no protótipo;
-5. pelo menos um `return` em cada implementação;
+5. um `return` executado em todos os caminhos de cada implementação (ver abaixo);
 6. implementação obrigatória para toda função declarada, mesmo que nunca seja chamada;
 7. retorno compatível com o tipo da função;
 8. variável usada somente após declaração local ou global;
 9. atribuição aritmética compatível com o tipo da variável.
+
+## Todos os caminhos retornam
+
+Não basta existir um `return` no texto da função: o corpo precisa garantir que algum `return` seja executado. A análise é feita durante a análise sintática, com as regras:
+
+- uma sequência de comandos (bloco) retorna se algum comando dela retorna;
+- `return` retorna;
+- `if`/`else` retorna se os dois ramos retornam;
+- `if` sem `else` e `while` não garantem retorno (o bloco pode não ser executado);
+- os demais comandos não retornam.
+
+```c
+int f(int n) begin
+    if (n > 0) {
+        return 1;
+    }
+end            /* erro: se n <= 0 a função termina sem return */
+```
 
 ## Como compilar
 

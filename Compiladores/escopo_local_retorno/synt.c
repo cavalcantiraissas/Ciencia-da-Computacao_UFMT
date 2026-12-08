@@ -18,6 +18,9 @@ int in_function = false;
 type_symbol_table_variables *active_local = NULL;
 type_symbol_table_func_entry *active_func = NULL;
 int active_function_has_return = false;
+//true se o ultimo comando (ou bloco) reconhecido garante a execucao de um
+//return em todos os caminhos (ver statements, ifStmt e whileStmt)
+int stmt_returns = false;
 char active_function_end_label[MAX_CHAR];
 extern type_symbol_table_variables global_symbol_table_variables;
 extern type_symbol_table_string symbol_table_string;
@@ -318,12 +321,16 @@ void funcSignature(type_symbol_table_func_entry *func, char *buffer, int size) {
 }
 
 /**
- * @brief Regra de derivacao para comandos
+ * @brief Regra de derivacao para comandos. Ao final, stmt_returns indica se
+ *        a sequencia garante um return: basta que algum comando dela garanta.
  * @return int true se os comandos terminaram sem erro (no fim de escopo ou de arquivo)
  */
 int statements (void) {
     int errors_before = n_errors;
-    while ( statement() );  //processa enquanto houver comandos
+    int returns = false;
+    while ( statement() )  //processa enquanto houver comandos
+        returns = returns || stmt_returns;
+    stmt_returns = returns;
     return n_errors == errors_before;
 }
 
@@ -340,6 +347,7 @@ int statement (void) {
     int type;
     char string_value[MAX_CHAR];
 
+    stmt_returns = false; //so return e if/else com return nos dois ramos garantem retorno
     if (lookahead->tag == READ) {
         match(READ);
         strcpy(lexeme_of_id, lookahead->lexema);
@@ -427,12 +435,14 @@ int block(void) {
 /**
  * @brief Regra de derivacao do comando IF:
  *        if '(' B ')' block [ else block ]
+ *        O if so garante um return se tiver else e os dois blocos garantirem.
  *
  * @return int true se todas as derivacoes internas foram reconhecidas
  */
 int ifStmt(void) {
     char label_else[MAX_CHAR];
     char label_end[MAX_CHAR];
+    int then_returns;
     gen_label_name(label_else);
     gen_label_name(label_end);
 
@@ -448,6 +458,7 @@ int ifStmt(void) {
         return false;
     if ( !block() )
         return false;
+    then_returns = stmt_returns;
 
     //Verifica se ocorre um ELSE
     if (lookahead->tag == ELSE) {
@@ -456,8 +467,10 @@ int ifStmt(void) {
         match(ELSE);
         if ( !block() )
             return false;
+        stmt_returns = then_returns && stmt_returns;
         gen_label(label_end);
     } else {
+        stmt_returns = false; //sem else, o caminho com a condicao falsa nao retorna
         gen_label(label_else);
     }
     return true;
@@ -466,6 +479,7 @@ int ifStmt(void) {
 /**
  * @brief Regra de derivacao do comando WHILE:
  *        while '(' B ')' block
+ *        O while nunca garante um return: o bloco pode nao ser executado.
  *
  * @return int true se todas as derivacoes internas foram reconhecidas
  */
@@ -490,6 +504,7 @@ int whileStmt(void) {
         return false;
     gen_incond_jump(label_begin);
     gen_label(label_end);
+    stmt_returns = false;
     return true;
 }
 
@@ -803,7 +818,7 @@ int funcImpl(void) {
     char signature[MAX_CHAR];
     char string_slot[MAX_PARAMS][MAX_TOKSZ]; //enderecos empilhados dos argumentos string
     type_symbol_table_entry *string_param[MAX_PARAMS];
-    int type, n_params, i, n_string_params;
+    int type, n_params, i, n_string_params, body_returns;
 
     type = lookahead->tag;
     match(type);
@@ -877,6 +892,7 @@ int funcImpl(void) {
         gen_copy_string_param(string_slot[i], string_param[i]->asm_name);
     if ( !statements() )
         return false;
+    body_returns = stmt_returns;
     if ( !match(END) )
         return false;
     in_function = false;
@@ -888,6 +904,8 @@ int funcImpl(void) {
     in_function = false;
     if (!active_function_has_return)
         error("Funcao '%s' nao possui comando 'return'.", name);
+    else if (!body_returns)
+        error("Funcao '%s' pode terminar sem executar 'return': nem todos os caminhos retornam valor (if sem else ou while nao garantem retorno).", name);
     return true;
 }
 
@@ -1379,6 +1397,7 @@ int returnStmt(void) {
     gen_return_value();
     gen_return_jump(active_function_end_label);
     active_function_has_return = true;
+    stmt_returns = true;
     return match(SEMICOLON);
 }
 
