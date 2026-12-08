@@ -15,6 +15,7 @@
 type_token *lookahead;
 int n_errors = 0; //Quantidade de erros encontrados na compilacao
 int in_function = false;
+int print_tables = false; //opcao -ts: imprime as tabelas de simbolos (DEBUG)
 type_symbol_table_variables *active_local = NULL;
 type_symbol_table_func_entry *active_func = NULL;
 int active_function_has_return = false;
@@ -905,6 +906,8 @@ int funcImpl(void) {
     in_function = false;
     gen_label(active_function_end_label);
     gen_func_end(func->name);
+    if (print_tables)
+        printSTLocal(func, active_local); //a TSL eh removida logo a seguir
     sym_local_pop(func);
     active_local = NULL;
     active_func = NULL;
@@ -1318,7 +1321,6 @@ int F() {
  */
 int main(int argc, char *argv[]) {
     int ok;
-    int print_tables = false;
     char *input_name;
 
     //Inicializa as tabelas de simbolos (variaveis, strings e funcoes)

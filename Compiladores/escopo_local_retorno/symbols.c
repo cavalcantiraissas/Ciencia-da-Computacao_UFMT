@@ -306,6 +306,28 @@ void printSTFunc() {
     }
 }
 
+/**
+ * @brief Para DEBUG - Impressao da TSL de uma funcao (opcao -ts). Eh chamada
+ * quando a implementacao da funcao termina de ser compilada, antes de a TSL
+ * ser removida, e mostra o deslocamento de cada simbolo em relacao a rbp.
+ *
+ * @param func funcao dona da TSL
+ * @param stv TSL da funcao
+ */
+void printSTLocal(type_symbol_table_func_entry *func, type_symbol_table_variables *stv) {
+    int i;
+    type_symbol_table_entry *var;
+    printf("TABELA DE SIMBOLOS LOCAL (TSL) DA FUNCAO %s:\n", func->name);
+    printf("Numero de variaveis = %d (parametros e locais)\n", stv->n_variables);
+    printf("Espaco dos locais no frame = %d bytes\n", stv->frame_size);
+    for (i = 0; i < stv->n_variables; i++) {
+        var = &(stv->variable[i]);
+        printf("\tvariavel[%d].name:%s\n", i, var->name);
+        printf("\tvariavel[%d].type:%d (%s)\n", i, var->type, stTypeName(var->type));
+        printf("\tvariavel[%d].asm_name:[%s] (deslocamento %+d)\n", i, var->asm_name, var->addr);
+    }
+}
+
 type_symbol_table_entry *sym_find_visible(char *name, type_symbol_table_variables *local) {
     type_symbol_table_entry *found = NULL;
     if (local != NULL)

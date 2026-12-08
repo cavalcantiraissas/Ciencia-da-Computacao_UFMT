@@ -98,6 +98,7 @@ void initSymbolTableFunc();
 void printSTVariables(type_symbol_table_variables *stv);
 void printSTString();
 void printSTFunc();
+void printSTLocal(type_symbol_table_func_entry *func, type_symbol_table_variables *stv);
 
 // Busca na TSL ativa e, se nao houver, na TSG
 type_symbol_table_entry *sym_find_visible(char *name, type_symbol_table_variables *local);

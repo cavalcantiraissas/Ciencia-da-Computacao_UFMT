@@ -204,7 +204,7 @@ Execução:
 ./compiler -ts testes/exemplo.cc
 ```
 
-A opção `-ts` imprime TSG, tabela de strings e TSF com o estado do ponteiro local.
+A opção `-ts` imprime a TSL de cada função quando a sua implementação termina de ser compilada (nome, tipo e operando `[rbp±k]` de cada parâmetro e local, além do espaço dos locais no frame) e, no fim, a TSG, a tabela de strings e a TSF.
 
 ## Testes previstos
 
