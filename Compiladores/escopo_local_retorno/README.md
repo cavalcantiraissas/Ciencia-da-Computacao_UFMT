@@ -10,7 +10,8 @@ Versão do compilador de C simplificado da UFMT desenvolvida como segunda etapa 
 
 - separar as variáveis globais da Tabela de Símbolos Global (TSG) das variáveis locais da TSL;
 - permitir shadowing: um nome local sobrepõe o global dentro da função;
-- criar uma nova TSL a cada implementação/ativação da função, incluindo chamadas recursivas;
+- criar a TSL ao entrar na implementação da função e removê-la ao sair;
+- dar a cada ativação (inclusive recursiva) o seu próprio registro de ativação (frame) na pilha;
 - registrar parâmetros como variáveis locais;
 - reconhecer `return` e armazenar o valor retornado em `rax` antes de `jr`/`ret`;
 - exigir pelo menos um `return` em toda função implementada;
@@ -46,7 +47,16 @@ int called;
 type_symbol_table_variables *local_table;
 ```
 
-Quando a implementação é encontrada, `sym_local_push(func)` aloca uma TSL encadeada e registra nela os parâmetros e as declarações locais. A busca semântica usa `sym_find_visible(name, active_local)`: primeiro a TSL ativa, depois a TSG. Ao terminar a implementação, a ativação é removida. Como cada recursão aloca uma TSL encadeada separada, não há reutilização incorreta dos nomes locais em ativações aninhadas.
+Quando a implementação é encontrada, `sym_local_push(func)` aloca uma TSL encadeada e registra nela os parâmetros e as declarações locais. A busca semântica usa `sym_find_visible(name, active_local)`: primeiro a TSL ativa, depois a TSG. Ao terminar a implementação, a TSL é removida (`sym_local_pop`).
+
+A TSL descreve o formato do registro de ativação: cada entrada recebe no campo `addr` o seu deslocamento em relação a `rbp`, e `asm_name` guarda o operando correspondente (`rbp-8`, `rbp+16`, ...). Em tempo de execução, cada chamada cria um frame novo com esse formato, então ativações recursivas não compartilham parâmetros nem locais. Só as variáveis da TSG continuam com rótulo fixo na seção `.data`.
+
+| Símbolo | Onde fica | Exemplo |
+|---|---|---|
+| global (TSG) | rótulo em `.data` | `[x]` |
+| parâmetro `i` de `n` | `[rbp + 16 + 8*(n-1-i)]` | `[rbp+16]` |
+| local `int`/`float`/`char` | 8 bytes abaixo de `rbp` | `[rbp-8]` |
+| local ou parâmetro `string` | buffer de 256 bytes no frame | `[rbp-264]` |
 
 ## Escopos e shadowing
 
@@ -91,21 +101,44 @@ O retorno deve ser compatível com o tipo declarado da função:
 
 ## Convenção Assembly
 
-Uma chamada funcional empilha seus argumentos, executa `call` por meio da macro `jal` e recebe o valor em `rax`. O resultado é convertido em um novo operando da pilha. Uma função gera o valor no topo da pilha e o comando `return` converte o topo em `rax` antes de `ret`/`jr`:
+O modelo é o do MIPS (`$fp`/`$sp`), com `rbp` no papel de `$fp` e `rsp` no de `$sp`:
+
+1. o chamador avalia e empilha os argumentos, da esquerda para a direita;
+2. `jal` (macro para `call`) empilha o endereço de retorno e desvia;
+3. o preâmbulo salva o `rbp` do chamador, aponta `rbp` para o novo frame e reserva os locais;
+4. `return` deixa o valor em `rax` (equivalente a `$v0`) e desvia para o epílogo;
+5. o epílogo descarta o frame, restaura `rbp` e executa `jr` (`ret`);
+6. o chamador descarta os argumentos (`add rsp, 8*n`) e empilha `rax`, que vira operando da expressão; numa atribuição ele é gravado na variável (equivalente a `move $t0, $v0; sw $t0, offset($fp)`).
 
 ```nasm
-_fn_soma:
-	; corpo da função
+_fn_fsoma:
+	push rbp            ; preâmbulo
+	mov rbp, rsp
+	sub rsp, 16         ; n1 em [rbp-8], r em [rbp-16]
+	...
+	push qword [rbp-8]  ; argumento n1
+	jal _fn_fsoma
+	add rsp, 8          ; descarta o argumento
+	push rax            ; valor de retorno
 	pop rax
+	mov [rbp-16], rax   ; r = fsoma(n1)
+	...
+	pop rax             ; return r
+	jmp _fn_fsoma__end
+_fn_fsoma__end:
+	mov rsp, rbp        ; epílogo
+	pop rbp
 	jr
 ```
 
-Não há pilha específica por ativação dos parâmetros neste gerador didático; a TSL resolve os nomes no código fonte e seus nomes Assembly são únicos por função.
+Como o resultado de cada chamada fica na pilha, chamadas aninhadas como `f(g(x))` funcionam: o valor de `g` vira o argumento de `f`. Floats trafegam com o mesmo padrão de bits em registradores inteiros e na pilha, e são convertidos com `movq xmm0, ...` quando necessário.
+
+**Parâmetro `string`:** o chamador empilha apenas o endereço da string (constante, global ou local). No início da função, o preâmbulo copia a string para um buffer de 256 bytes no frame (`_rt_strcpy`). Assim cada ativação tem a sua cópia, como nos parâmetros numéricos, e alterações na função não afetam a variável do chamador.
 
 ## Correções do gerador
 
-- Variáveis locais e parâmetros usam `asm_name`, exclusivo por função.
-- Chamadas usadas em expressões copiando cada argumento antes de `jal`/`call`.
+- Variáveis locais e parâmetros são acessados no frame da ativação (`[rbp-k]` / `[rbp+k]`).
+- Chamadas empilham os argumentos antes de `jal`/`call` e os descartam depois.
 - O ponto de entrada chama `_fn_main` e encerra depois do retorno.
 - `return` gera `pop rax`, desvia ao fim da função e executa `jr`/`ret`.
 - `write` aceita variável, string ou chamada funcional com retorno.
@@ -171,11 +204,9 @@ A opção `-ts` imprime TSG, tabela de strings e TSF com o estado do ponteiro lo
 - variável não declarada;
 - atribuição incompatível.
 
-## Resultado observado: recursão com variável local
+## Recursão com variável local
 
-O teste `testes/recursao_local.cc` implementa soma de 1 a `n`. A gramática aceita o teste e o Assembly usa posições fixas por nome de função/variável, sem pilha específica por ativação recursiva. Portanto, o teste documenta o comportamento observado da implementação atual; ativações recursivas não possuem isolamento completo das TSL em tempo de execução.
-
-O resultado esperado em saída é `15`. Neste ambiente não foi possível executar o NASM; o Assembly gerado usa os símbolos fixos `fsoma__n`, `fsoma__n1` e `fsoma__r`, confirmando que ativações recursivas não têm isolamento em memória separado. Não foi feita correção dessa limitação.
+O teste `testes/recursao_local.cc` implementa a soma de 1 a `n` e usa `r = r + n` depois da chamada recursiva. Como `n` está em `[rbp+16]` e `r` em `[rbp-16]` do frame de cada ativação, a chamada recursiva não sobrescreve os valores da anterior, e a saída esperada é `15`.
 
 ---
 

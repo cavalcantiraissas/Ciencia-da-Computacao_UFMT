@@ -43,14 +43,15 @@ void gen_incond_jump(char*);
 void gen_bool(int, int);
 void gen_bool_label_name(char*);
 void gen_logic_begin(int, char*);
-void gen_call(char*, char*);
+void gen_call(char*, char*, int);
 void gen_func_begin(char*, char*);
+void gen_func_frame(int);
+void gen_copy_string_param(char*, char*);
 void gen_func_end(char*);
 void gen_return_value(void);
-void gen_call_value(char*, char*);
-void gen_copy_var(char*, char*, int);
+void gen_call_value(char*, char*, int);
+void gen_push_address(char*);
 void gen_write_expr(int);
-void gen_decl_local(char*, int);
 void gen_return_jump(char*);
 
 #endif //_GEN_H_

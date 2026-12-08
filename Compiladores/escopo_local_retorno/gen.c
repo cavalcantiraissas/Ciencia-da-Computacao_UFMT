@@ -12,6 +12,21 @@
  *   - macOS x86-64 (TARGET_MACOS, ver gen_macos.c): idem, com os numeros de
  *     chamada de sistema do macOS;
  *   - Windows x86-64 (TARGET_WIN, ver gen_win.c): printf/scanf da libc.
+ *
+ * Registro de ativacao (frame) de uma funcao, no modelo $fp/$sp do MIPS com
+ * rbp no papel de $fp e rsp no de $sp. O chamador empilha os argumentos (da
+ * esquerda para a direita), executa 'jal' (call) e, no retorno, descarta os
+ * argumentos; o valor de retorno vem em rax (equivalente a $v0):
+ *
+ *     [rbp+16+8*(n-1-i)]  parametro i (o ultimo parametro fica em [rbp+16])
+ *     [rbp+8]             endereco de retorno (empilhado pelo call)
+ *     [rbp]               rbp do chamador
+ *     [rbp-8], ...        variaveis locais (deslocamentos definidos na TSL)
+ *
+ * As variaveis globais (TSG) continuam acessadas pelo rotulo na secao .data;
+ * locais e parametros sao acessados por [rbp-k] / [rbp+k] (o campo asm_name
+ * da TSL guarda "rbp-k" ou "rbp+k"). Como cada chamada cria um novo frame, as
+ * ativacoes recursivas nao compartilham locais nem parametros.
  */
 
 // Inclusao do cabecalho
@@ -24,11 +39,6 @@ extern type_symbol_table_variables global_symbol_table_variables;
 extern type_symbol_table_string symbol_table_string;
 char output_file_name[FILENAME_MAX];
 FILE *output_file;
-
-#define MAX_LOCAL_DECLS 4096
-static char local_decl_name[MAX_LOCAL_DECLS][MAX_TOKSZ];
-static int local_decl_type[MAX_LOCAL_DECLS];
-static int local_decl_count = 0;
 
 /**
  * @brief Escreve uma linha de comando (instrucao, diretiva ou comentario) no
@@ -376,17 +386,7 @@ void gen_data_section(void) {
     fprintf(output_file, "_rt_dot:\tdb '.'\n");
 #endif
     fprintf(output_file, "_rt_msg_div:\tdb `[ERRO] Divisao por zero\\n`, 0\n");
-
-    // variaveis locais
-    n = local_decl_count;
-    for (i = 0; i < n; i++) {
-        switch (local_decl_type[i]) {
-            case INT: fprintf(output_file, "%s:\tdq 0\n", local_decl_name[i]); break;
-            case FLOAT: fprintf(output_file, "%s:\tdq 0.0\n", local_decl_name[i]); break;
-            case CHAR: fprintf(output_file, "%s:\tdb 0\n", local_decl_name[i]); break;
-            case STRING: fprintf(output_file, "%s:\ttimes %d db 0\n", local_decl_name[i], MAX_CHAR); break;
-        }
-    }
+    //variaveis locais e parametros nao aparecem aqui: ficam no frame (pilha) de cada ativacao
 }
 
 /**
@@ -426,20 +426,25 @@ void gen_epilog_code(void) {
 }
 
 /**
- * @brief Funcao que gera a chamada de uma funcao: desvia para o label da
- * funcao com 'jal'. Os argumentos ja foram copiados para os parametros, que
- * sao variaveis globais.
+ * @brief Funcao que gera a chamada de uma funcao como comando (o valor de
+ * retorno eh descartado): desvia para o label da funcao com 'jal' e, no
+ * retorno, retira da pilha os argumentos empilhados antes da chamada.
  *
  * @param name nome da funcao
  * @param label label da funcao (registrado na TSF)
+ * @param n_args quantidade de argumentos empilhados
  */
-void gen_call(char *name, char *label) {
+void gen_call(char *name, char *label, int n_args) {
     emit(";chamada da funcao %s", name);
     emit("jal %s", label);
+    if (n_args > 0)
+        emit("add rsp, %d ;descarta os argumentos", n_args * FRAME_SLOT);
 }
 
 /**
- * @brief Funcao que gera o inicio do codigo de uma funcao (seu label)
+ * @brief Funcao que gera o inicio do codigo de uma funcao: o seu label e o
+ * preambulo padrao, que salva o rbp do chamador e faz rbp apontar para o
+ * frame da nova ativacao (equivalente a salvar $fp e fazer $fp = $sp)
  *
  * @param name nome da funcao
  * @param label label da funcao (registrado na TSF)
@@ -448,16 +453,50 @@ void gen_func_begin(char *name, char *label) {
     fprintf(output_file, "\n");
     emit(";---------------- funcao %s ----------------", name);
     gen_label(label);
+    emit(";preambulo: cria o frame da ativacao");
+    emit("push rbp");
+    emit("mov rbp, rsp");
 }
 
 /**
- * @brief Funcao que gera o fim do codigo de uma funcao: retorno ao ponto de
- * chamada com 'jr'
+ * @brief Funcao que reserva no frame o espaco das variaveis locais
+ * (equivalente a 'addi $sp, $sp, -tamanho'). O tamanho eh arredondado para
+ * multiplo de 16, mantendo a pilha alinhada.
+ *
+ * @param size bytes ocupados pelos locais (frame_size da TSL)
+ */
+void gen_func_frame(int size) {
+    size = (size + 15) / 16 * 16;
+    if (size > 0)
+        emit("sub rsp, %d ;espaco das variaveis locais", size);
+}
+
+/**
+ * @brief Funcao que copia um argumento string para o buffer local do
+ * parametro. O chamador empilha apenas o endereco da string; a copia no frame
+ * garante que cada ativacao tenha a sua propria string.
+ *
+ * @param slot operando com o endereco empilhado pelo chamador (ex.: rbp+16)
+ * @param buffer operando do buffer local do parametro (ex.: rbp-256)
+ */
+void gen_copy_string_param(char *slot, char *buffer) {
+    emit(";copia o argumento string para o frame");
+    emit("mov rsi, [%s]", slot);
+    emit("lea rdi, [%s]", buffer);
+    emit("call _rt_strcpy");
+}
+
+/**
+ * @brief Funcao que gera o fim do codigo de uma funcao: o epilogo padrao, que
+ * descarta o frame e restaura o rbp do chamador, e o retorno ao ponto de
+ * chamada com 'jr'. O valor de retorno ja esta em rax.
  *
  * @param name nome da funcao
  */
 void gen_func_end(char *name) {
-    emit(";retorno da funcao %s", name);
+    emit(";epilogo e retorno da funcao %s", name);
+    emit("mov rsp, rbp");
+    emit("pop rbp");
     emit("jr");
 }
 
@@ -662,31 +701,31 @@ void gen_return_value(void) {
 
 /**
  * @brief Funcao que gera uma chamada funcional: desvia para o label da funcao
- * com 'jal' e armazena o valor de retorno em rax.
+ * com 'jal', descarta os argumentos e empilha o valor de retorno (rax), que
+ * passa a ser um operando da expressao.
  *
  * @param name nome da funcao
  * @param label label da funcao (registrado na TSF)
+ * @param n_args quantidade de argumentos empilhados
  */
-void gen_call_value(char *name, char *label) {
+void gen_call_value(char *name, char *label, int n_args) {
     emit(";chamada funcional de %s", name);
     emit("jal %s", label);
-    emit("push rax");
+    if (n_args > 0)
+        emit("add rsp, %d ;descarta os argumentos", n_args * FRAME_SLOT);
+    emit("push rax ;valor de retorno");
 }
 
 /**
- * @brief Funcao que gera codigo para copiar um argumento para um parametro
+ * @brief Funcao que empilha o endereco de uma string (constante ou variavel),
+ * usado para passar um argumento string
  *
- * @param source rotulo da origem (constante strN ou variavel string)
- * @param dest_asm nome da variavel de destino (registrada na TS)
- * @param type tipo da variavel (INT, FLOAT ou CHAR)
+ * @param source operando da string (strN, rotulo global ou rbp-k)
  */
-void gen_copy_var(char *source, char *dest_asm, int type) {
-    emit(";copia argumento para parametro %s", dest_asm);
-    emit("pop rax");
-    if (type == CHAR)
-        emit("mov [%s], al", dest_asm);
-    else
-        emit("mov [%s], rax", dest_asm);
+void gen_push_address(char *source) {
+    emit(";Empilha o endereco da string %s", source);
+    emit("lea rax, [%s]", source);
+    emit("push rax");
 }
 
 /**
@@ -1124,12 +1163,4 @@ void gen_runtime(void) {
     emit(";---------------- rotinas de apoio (runtime) ----------------");
     fputs(runtime_platform, output_file);
     fputs(runtime_common, output_file);
-}
-
-void gen_decl_local(char *asm_name, int type) {
-    if (local_decl_count < MAX_LOCAL_DECLS) {
-        strcpy(local_decl_name[local_decl_count], asm_name);
-        local_decl_type[local_decl_count] = type;
-        local_decl_count++;
-    }
 }

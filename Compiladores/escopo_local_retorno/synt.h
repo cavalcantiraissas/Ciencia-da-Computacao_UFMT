@@ -36,7 +36,7 @@
  *      statement    -> read_stmt | write_stmt | if_stmt | while_stmt | id_stmt
  *      id_stmt      -> id ( assign_stmt | call_stmt )   (resolve atribuicao x chamada)
  *      call_stmt    -> '(' [ arg { ',' arg } ] ')' ;
- *      arg          -> id | E | string_const       (id: o proprio parametro, que eh global)
+ *      arg          -> E | string_const | id string  (argumentos empilhados antes do jal)
  *      read_stmt    -> read id ;
  *      write_stmt   -> write id ; | write string_const ;
  *      if_stmt      -> if '(' B ')' block [ else block ]
@@ -88,7 +88,7 @@ int whileStmt(void);
 int idStmt(void);
 int assignStmt(char*);
 int callStmt(char*);
-int argument(type_symbol_table_func_entry*, int, int*, char*);
+int argument(type_symbol_table_func_entry*, int);
 int funcCode(void);
 int funcImpl(void);
 int checkCalledFunctions(void);
@@ -114,7 +114,6 @@ int F(void);
 int returnStmt(void);
 int callExpr(char*, int*);
 int checkMainFunction(void);
-void paramAsmName(type_symbol_table_func_entry *func, int index, char *buffer, int size);
 
 extern char active_function_end_label[MAX_CHAR];
 
