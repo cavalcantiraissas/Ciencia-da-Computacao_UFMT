@@ -258,14 +258,15 @@ int declarationF(char *name, int type) {
 /**
  * @brief Regra de derivacao da lista de parametros (prototipo e implementacao):
  *        param_list -> type id { ',' type id } | [vazio]
- *        Apenas reconhece a lista; quem chama decide se registra ou compara.
+ *        Reconhece a lista e rejeita nomes repetidos; quem chama decide se
+ *        registra ou compara.
  *
  * @param params vetor que recebe os parametros (tipo e nome)
  * @param n_params recebe a quantidade de parametros
  * @return int true/false
  */
 int paramList(type_symbol_table_entry params[MAX_PARAMS], int *n_params) {
-    int type;
+    int type, i;
     *n_params = 0;
     if ( lookahead->tag == CLOSE_PAR )
         return true; //[vazio]
@@ -283,6 +284,12 @@ int paramList(type_symbol_table_entry params[MAX_PARAMS], int *n_params) {
         if ( *n_params >= MAX_PARAMS ) {
             error("Limite de %d parametros por funcao atingido.", MAX_PARAMS);
             return false;
+        }
+        for (i = 0; i < *n_params; i++) {
+            if ( strcmp(params[i].name, lookahead->lexema) == 0 ) {
+                error("Parametro '%s' declarado mais de uma vez na mesma lista de parametros.", lookahead->lexema);
+                return false;
+            }
         }
         params[*n_params].type = type;
         strcpy(params[*n_params].name, lookahead->lexema);
@@ -1282,7 +1289,7 @@ int F() {
         search_symbol = sym_find_visible(lexema, active_local);
         if (search_symbol == NULL) {
             if (sym_func_find(lexema) != NULL)
-                error("'%s' eh uma funcao sem valor de retorno (procedimento) e nao pode ser usada em expressoes.", lexema);
+                error("'%s' eh uma funcao: para usar o seu valor, chame-a com parenteses, como %s(...).", lexema, lexema);
             else
                 error("Variavel '%s' nao declarada.", lexema);
             return false;
