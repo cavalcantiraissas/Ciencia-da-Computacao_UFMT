@@ -15,9 +15,13 @@
 type_token *lookahead;
 int n_errors = 0; //Quantidade de erros encontrados na compilacao
 int in_function = false;
+int print_tables = false; //opcao -ts: imprime as tabelas de simbolos (DEBUG)
 type_symbol_table_variables *active_local = NULL;
 type_symbol_table_func_entry *active_func = NULL;
 int active_function_has_return = false;
+//true se o ultimo comando (ou bloco) reconhecido garante a execucao de um
+//return em todos os caminhos (ver statements, ifStmt e whileStmt)
+int stmt_returns = false;
 char active_function_end_label[MAX_CHAR];
 extern type_symbol_table_variables global_symbol_table_variables;
 extern type_symbol_table_string symbol_table_string;
@@ -111,13 +115,13 @@ int program (void) {
     {
         type_symbol_table_func_entry *main_func = sym_func_find("main");
         if (main_func != NULL)
-            gen_call(main_func->name, main_func->label);
+            gen_call(main_func->name, main_func->label, 0);
     }
     gen_epilog_code();
     //Codigo das funcoes, depois do escopo principal
     if ( !funcCode() )
         return false;
-    if ( !checkCalledFunctions() )
+    if ( !checkImplementedFunctions() )
         return false;
     gen_runtime(); //rotinas de apoio: conversao texto/numero na entrada e saida
     gen_data_section(); //Chamada do gerador de codigo para declaracao de variaveis
@@ -178,20 +182,18 @@ int declaration (void) {
  */
 int declarationV(char *name, int type) {
     type_symbol_table_variables *target;
-    char asm_name[MAX_TOKSZ];
 
     if ( in_function ) {
+        //Variavel local: recebe um deslocamento no frame da funcao (TSL)
         target = active_local;
         if (sym_find(name, target) != NULL) {
             error("Variavel local '%s' ja declarada nesta funcao.", name);
             return false;
         }
-        snprintf(asm_name, sizeof(asm_name), "%s__%s", active_func->name, name);
-        if (sym_declare_asm(name, asm_name, type, 0, target) == NULL) {
+        if (sym_declare_local(name, type, target) == NULL) {
             n_errors++;
             return false;
         }
-        gen_decl_local(asm_name, type);
     } else {
         target = &global_symbol_table_variables;
         if (sym_find(name, target) != NULL) {
@@ -257,14 +259,15 @@ int declarationF(char *name, int type) {
 /**
  * @brief Regra de derivacao da lista de parametros (prototipo e implementacao):
  *        param_list -> type id { ',' type id } | [vazio]
- *        Apenas reconhece a lista; quem chama decide se registra ou compara.
+ *        Reconhece a lista e rejeita nomes repetidos; quem chama decide se
+ *        registra ou compara.
  *
  * @param params vetor que recebe os parametros (tipo e nome)
  * @param n_params recebe a quantidade de parametros
  * @return int true/false
  */
 int paramList(type_symbol_table_entry params[MAX_PARAMS], int *n_params) {
-    int type;
+    int type, i;
     *n_params = 0;
     if ( lookahead->tag == CLOSE_PAR )
         return true; //[vazio]
@@ -282,6 +285,12 @@ int paramList(type_symbol_table_entry params[MAX_PARAMS], int *n_params) {
         if ( *n_params >= MAX_PARAMS ) {
             error("Limite de %d parametros por funcao atingido.", MAX_PARAMS);
             return false;
+        }
+        for (i = 0; i < *n_params; i++) {
+            if ( strcmp(params[i].name, lookahead->lexema) == 0 ) {
+                error("Parametro '%s' declarado mais de uma vez na mesma lista de parametros.", lookahead->lexema);
+                return false;
+            }
         }
         params[*n_params].type = type;
         strcpy(params[*n_params].name, lookahead->lexema);
@@ -320,12 +329,16 @@ void funcSignature(type_symbol_table_func_entry *func, char *buffer, int size) {
 }
 
 /**
- * @brief Regra de derivacao para comandos
+ * @brief Regra de derivacao para comandos. Ao final, stmt_returns indica se
+ *        a sequencia garante um return: basta que algum comando dela garanta.
  * @return int true se os comandos terminaram sem erro (no fim de escopo ou de arquivo)
  */
 int statements (void) {
     int errors_before = n_errors;
-    while ( statement() );  //processa enquanto houver comandos
+    int returns = false;
+    while ( statement() )  //processa enquanto houver comandos
+        returns = returns || stmt_returns;
+    stmt_returns = returns;
     return n_errors == errors_before;
 }
 
@@ -342,6 +355,7 @@ int statement (void) {
     int type;
     char string_value[MAX_CHAR];
 
+    stmt_returns = false; //so return e if/else com return nos dois ramos garantem retorno
     if (lookahead->tag == READ) {
         match(READ);
         strcpy(lexeme_of_id, lookahead->lexema);
@@ -429,12 +443,14 @@ int block(void) {
 /**
  * @brief Regra de derivacao do comando IF:
  *        if '(' B ')' block [ else block ]
+ *        O if so garante um return se tiver else e os dois blocos garantirem.
  *
  * @return int true se todas as derivacoes internas foram reconhecidas
  */
 int ifStmt(void) {
     char label_else[MAX_CHAR];
     char label_end[MAX_CHAR];
+    int then_returns;
     gen_label_name(label_else);
     gen_label_name(label_end);
 
@@ -450,6 +466,7 @@ int ifStmt(void) {
         return false;
     if ( !block() )
         return false;
+    then_returns = stmt_returns;
 
     //Verifica se ocorre um ELSE
     if (lookahead->tag == ELSE) {
@@ -458,8 +475,10 @@ int ifStmt(void) {
         match(ELSE);
         if ( !block() )
             return false;
+        stmt_returns = then_returns && stmt_returns;
         gen_label(label_end);
     } else {
+        stmt_returns = false; //sem else, o caminho com a condicao falsa nao retorna
         gen_label(label_else);
     }
     return true;
@@ -468,6 +487,7 @@ int ifStmt(void) {
 /**
  * @brief Regra de derivacao do comando WHILE:
  *        while '(' B ')' block
+ *        O while nunca garante um return: o bloco pode nao ser executado.
  *
  * @return int true se todas as derivacoes internas foram reconhecidas
  */
@@ -492,6 +512,7 @@ int whileStmt(void) {
         return false;
     gen_incond_jump(label_begin);
     gen_label(label_end);
+    stmt_returns = false;
     return true;
 }
 
@@ -577,29 +598,23 @@ int assignStmt(char *var_name) {
     return match(SEMICOLON);
 }
 
-//Tipos de argumento de uma chamada de funcao
-#define ARG_ID 1     //o proprio parametro (variavel global): nada a copiar
-#define ARG_EXPR 2   //expressao: valor na pilha, copiado para o parametro
-#define ARG_STRING 3 //constante string: copiada para o parametro
-
 /**
  * @brief Regra de derivacao da chamada de funcao (procedimento):
  *        call_stmt -> '(' [ arg { ',' arg } ] ')' ';'
  *        arg       -> id | E | string_const
  *        Verifica se a funcao esta na TSF, se a quantidade de argumentos eh a
  *        do prototipo e se cada argumento eh adequado ao parametro (ver
- *        argument). Os argumentos sao copiados para os parametros (variaveis
- *        globais) e a funcao eh chamada com jal.
+ *        argument). Os argumentos sao empilhados, da esquerda para a direita,
+ *        e formam os parametros do frame da funcao chamada; a funcao eh
+ *        chamada com jal e o valor de retorno eh descartado.
  *
  * @param func_name nome da funcao (o id ja foi consumido)
  * @return int true/false
  */
 int callStmt(char *func_name) {
     type_symbol_table_func_entry *func;
-    int arg_kind[MAX_PARAMS];
-    char arg_string[MAX_PARAMS][MAX_TOKSZ];
     char signature[MAX_CHAR];
-    int n_args, i;
+    int n_args;
 
     func = sym_func_find(func_name);
     if ( func == NULL ) {
@@ -616,7 +631,7 @@ int callStmt(char *func_name) {
     if ( lookahead->tag != CLOSE_PAR ) {
         while (true) {
             if ( n_args < func->n_params ) {
-                if ( !argument(func, n_args, &arg_kind[n_args], arg_string[n_args]) )
+                if ( !argument(func, n_args) )
                     return false;
             } else { //argumento excedente: apenas reconhecido, para contar a quantidade
                 if ( lookahead->tag == STRING_CONST )
@@ -637,32 +652,28 @@ int callStmt(char *func_name) {
             func_name, n_args, func->n_params, signature);
         return false;
     }
-
-    //Copia os argumentos para os parametros. Os valores das expressoes estao
-    //na pilha, o ultimo no topo; por isso sao desempilhados de tras para frente
-    for (i = n_args - 1; i >= 0; i--) {
-        char param_name[MAX_TOKSZ];
-        paramAsmName(func, i, param_name, sizeof(param_name));
-        if (arg_kind[i] == ARG_EXPR)
-            gen_assign(param_name, func->params[i].type);
-    }
-    for (i = 0; i < n_args; i++) {
-        char param_name[MAX_TOKSZ];
-        paramAsmName(func, i, param_name, sizeof(param_name));
-        if (arg_kind[i] == ARG_STRING)
-            gen_assign_string(param_name, arg_string[i]);
-    }
-    gen_call(func->name, func->label);
+    //Os argumentos ja estao empilhados (o ultimo no topo)
+    gen_call(func->name, func->label, n_args);
     func->called = true;
     return match(SEMICOLON);
 }
 
+/**
+ * @brief Regra de derivacao da chamada funcional, usada como operando de uma
+ *        expressao: call_expr -> id '(' [ arg { ',' arg } ] ')'
+ *        Os argumentos sao empilhados como em callStmt; depois da chamada o
+ *        valor de retorno (rax) eh empilhado. Chamadas aninhadas, como
+ *        f(g(x)), funcionam porque o resultado de g fica na pilha como
+ *        argumento de f.
+ *
+ * @param func_name nome da funcao (o id ja foi consumido)
+ * @param kind recebe o tipo do valor de retorno (EXPR_INT ou EXPR_FLOAT)
+ * @return int true/false
+ */
 int callExpr(char *func_name, int *kind) {
     type_symbol_table_func_entry *func = sym_func_find(func_name);
     char signature[MAX_CHAR];
-    int arg_kind[MAX_PARAMS];
-    char arg_string[MAX_PARAMS][MAX_TOKSZ];
-    int n_args = 0, i;
+    int n_args = 0;
 
     if (func == NULL) {
         error("Funcao '%s' nao declarada.", func_name);
@@ -676,7 +687,7 @@ int callExpr(char *func_name, int *kind) {
             if (n_args >= func->n_params) {
                 if (!E())
                     return false;
-            } else if (!argument(func, n_args, &arg_kind[n_args], arg_string[n_args])) {
+            } else if (!argument(func, n_args)) {
                 return false;
             }
             n_args++;
@@ -692,44 +703,31 @@ int callExpr(char *func_name, int *kind) {
             func_name, n_args, func->n_params, signature);
         return false;
     }
-    for (i = n_args - 1; i >= 0; i--) {
-        char param_name[MAX_TOKSZ];
-        paramAsmName(func, i, param_name, sizeof(param_name));
-        if (arg_kind[i] == ARG_EXPR)
-            gen_assign(param_name, func->params[i].type);
-    }
-    for (i = 0; i < n_args; i++) {
-        char param_name[MAX_TOKSZ];
-        paramAsmName(func, i, param_name, sizeof(param_name));
-        if (arg_kind[i] == ARG_STRING)
-            gen_assign_string(param_name, arg_string[i]);
-    }
-    gen_call_value(func_name, func->label);
+    gen_call_value(func_name, func->label, n_args);
     *kind = func->type == FLOAT ? EXPR_FLOAT : EXPR_INT;
     func->called = true;
     return true;
 }
 
 /**
- * @brief Reconhece um argumento da chamada e verifica se ele eh adequado ao
- *        parametro correspondente do prototipo:
- *          - id: deve ser o proprio parametro (mesmo id), ja que os
- *            parametros sao variaveis globais;
- *          - expressao (E): o tipo deve ser compativel com o do parametro,
- *            como na atribuicao (int -> float eh convertido);
- *          - constante string: so para parametro string.
+ * @brief Reconhece um argumento da chamada, verifica se ele eh adequado ao
+ *        parametro correspondente do prototipo e o empilha (cada argumento
+ *        ocupa 8 bytes na pilha):
+ *          - expressao (E, incluindo id e chamada funcional): o tipo deve ser
+ *            compativel com o do parametro, como na atribuicao (int -> float
+ *            eh convertido); o valor eh empilhado;
+ *          - constante string ou variavel string: so para parametro string;
+ *            eh empilhado o endereco da string, que a funcao chamada copia
+ *            para o seu frame (ver gen_copy_string_param).
  *
  * @param func funcao chamada (entrada da TSF)
  * @param index posicao do argumento (0 = primeiro)
- * @param arg_kind recebe ARG_ID, ARG_EXPR ou ARG_STRING
- * @param arg_string recebe o rotulo da constante string (ARG_STRING)
  * @return int true/false
  */
-int argument(type_symbol_table_func_entry *func, int index, int *arg_kind, char *arg_string) {
+int argument(type_symbol_table_func_entry *func, int index) {
     type_symbol_table_entry *param, *var;
     type_symbol_table_string_entry *str;
     char signature[MAX_CHAR];
-    char name[MAX_CHAR];
     int kind;
 
     param = &(func->params[index]);
@@ -748,58 +746,31 @@ int argument(type_symbol_table_func_entry *func, int index, int *arg_kind, char 
             n_errors++; //mensagem ja emitida por sym_string_declare
             return false;
         }
-        strcpy(arg_string, str->name);
-        *arg_kind = ARG_STRING;
+        gen_push_address(str->name);
         return match(STRING_CONST);
     }
 
-    if ( lookahead->tag == ID ) {
-        strcpy(name, lookahead->lexema);
-        match(ID);
-        if (lookahead->tag == OPEN_PAR) {
-            int kind;
-            if (!callExpr(name, &kind))
-                return false;
-            *arg_kind = ARG_EXPR;
-            return true;
-        }
-        var = sym_find_visible(name, active_local);
-        if (var == NULL) {
-            if (sym_func_find(name) != NULL)
-                error("'%s' eh uma funcao sem valor de retorno (procedimento) e nao pode ser usada em expressoes.", name);
-            else
-                error("Variavel '%s' nao declarada.", name);
-            return false;
-        }
-        if (var->type == STRING) {
-            if (param->type != STRING) {
-                error("Parametro %d da chamada de '%s' (%s) nao pode receber uma variavel string. Prototipo: %s.",
-                    index + 1, func->name, typeName(param->type), signature);
-                return false;
-            }
-            *arg_kind = ARG_STRING;
-            strcpy(arg_string, var->asm_name);
-            return true;
-        }
-        if (var->type == FLOAT && (param->type == INT || param->type == CHAR)) {
-            error("Parametro %d da chamada de '%s' (%s) nao pode receber uma variavel float. Prototipo: %s.",
+    //Variavel string: empilha o seu endereco. Qualquer outro argumento que
+    //comece com id (variavel, chamada funcional ou expressao como n - 1) eh
+    //tratado como expressao aritmetica.
+    var = (lookahead->tag == ID) ? sym_find_visible(lookahead->lexema, active_local) : NULL;
+    if ( var != NULL && var->type == STRING ) {
+        if ( param->type != STRING ) {
+            error("Parametro %d da chamada de '%s' (%s) nao pode receber uma variavel string. Prototipo: %s.",
                 index + 1, func->name, typeName(param->type), signature);
             return false;
         }
-        gen_push_var(var->asm_name, var->type);
-        if (var->type != FLOAT && param->type == FLOAT)
-            genIntToFloat(0);
-        *arg_kind = ARG_EXPR;
-        return true;
-    } else {
-        kind = E();
+        gen_push_address(var->asm_name);
+        return match(ID);
     }
+
+    kind = E();
     if ( !kind )
         return false;
 
     if ( param->type == STRING ) {
-        error("Parametro %d da chamada de '%s' (string) deve receber uma constante string ou o proprio id '%s'. Prototipo: %s.",
-            index + 1, func->name, param->name, signature);
+        error("Parametro %d da chamada de '%s' (string) deve receber uma constante string ou uma variavel string. Prototipo: %s.",
+            index + 1, func->name, signature);
         return false;
     }
     if ( kind == EXPR_BOOL ) {
@@ -814,7 +785,6 @@ int argument(type_symbol_table_func_entry *func, int index, int *arg_kind, char 
     }
     if ( kind == EXPR_INT && param->type == FLOAT )
         genIntToFloat(0);
-    *arg_kind = ARG_EXPR;
     return true;
 }
 
@@ -842,8 +812,10 @@ int funcCode(void) {
  * @brief Regra de derivacao da implementacao de uma funcao:
  *        func_impl -> type id '(' param_list ')' begin declarations statements end
  *        So funcoes prototipadas (na TSF) podem ser implementadas, uma unica
- *        vez, com o mesmo tipo e os mesmos parametros do prototipo. As
- *        variaveis declaradas no corpo sao globais.
+ *        vez, com o mesmo tipo e os mesmos parametros do prototipo. Ao entrar
+ *        na funcao eh criada a sua TSL (parametros e variaveis locais, cada um
+ *        com o seu deslocamento em relacao a rbp), removida ao sair. No codigo
+ *        gerado, cada chamada cria um novo frame com esse formato.
  *
  * @return int true/false
  */
@@ -852,7 +824,9 @@ int funcImpl(void) {
     type_symbol_table_entry params[MAX_PARAMS];
     char name[MAX_CHAR];
     char signature[MAX_CHAR];
-    int type, n_params, i;
+    char string_slot[MAX_PARAMS][MAX_TOKSZ]; //enderecos empilhados dos argumentos string
+    type_symbol_table_entry *string_param[MAX_PARAMS];
+    int type, n_params, i, n_string_params, body_returns;
 
     type = lookahead->tag;
     match(type);
@@ -898,11 +872,19 @@ int funcImpl(void) {
     active_func = func;
     if (active_local == NULL)
         return false;
+    //Parametros na TSL: o argumento i foi empilhado pelo chamador e fica em
+    //[rbp+16+8*(n-1-i)]. Um parametro string recebe um buffer local, para onde
+    //a string apontada pelo argumento eh copiada no inicio da funcao.
+    n_string_params = 0;
     for (i = 0; i < n_params; i++) {
-        char asm_name[MAX_TOKSZ];
-        snprintf(asm_name, sizeof(asm_name), "%s__%s", func->name, params[i].name);
-        sym_declare_asm(params[i].name, asm_name, params[i].type, 0, active_local);
-        gen_decl_local(asm_name, params[i].type);
+        int offset = 2 * FRAME_SLOT + FRAME_SLOT * (n_params - 1 - i);
+        if (params[i].type == STRING) {
+            snprintf(string_slot[n_string_params], MAX_TOKSZ, "rbp+%d", offset);
+            string_param[n_string_params] = sym_declare_local(params[i].name, STRING, active_local);
+            n_string_params++;
+        } else {
+            sym_declare_param(params[i].name, params[i].type, offset, active_local);
+        }
     }
     snprintf(active_function_end_label, sizeof(active_function_end_label), "%s__end", func->label);
     gen_func_begin(func->name, func->label);
@@ -912,35 +894,50 @@ int funcImpl(void) {
         return false;
     if ( !declarations() )
         return false;
+    //Todos os locais ja estao na TSL: reserva o espaco deles no frame
+    gen_func_frame(active_local->frame_size);
+    for (i = 0; i < n_string_params; i++)
+        gen_copy_string_param(string_slot[i], string_param[i]->asm_name);
     if ( !statements() )
         return false;
+    body_returns = stmt_returns;
     if ( !match(END) )
         return false;
     in_function = false;
     gen_label(active_function_end_label);
     gen_func_end(func->name);
+    if (print_tables)
+        printSTLocal(func, active_local); //a TSL eh removida logo a seguir
     sym_local_pop(func);
     active_local = NULL;
     active_func = NULL;
     in_function = false;
     if (!active_function_has_return)
         error("Funcao '%s' nao possui comando 'return'.", name);
+    else if (!body_returns)
+        error("Funcao '%s' pode terminar sem executar 'return': nem todos os caminhos retornam valor (if sem else ou while nao garantem retorno).", name);
     return true;
 }
 
 /**
- * @brief Verifica, ao final da compilacao, se toda funcao chamada foi
- *        implementada (caso contrario o jal nao teria destino)
+ * @brief Verifica, ao final da compilacao, se toda funcao declarada
+ *        (prototipo) foi implementada, tenha sido chamada ou nao. A funcao
+ *        main eh verificada a parte, em checkMainFunction.
  *
  * @return int true/false
  */
-int checkCalledFunctions(void) {
+int checkImplementedFunctions(void) {
     int i, ok = true;
+    type_symbol_table_func_entry *func;
     for (i = 0; i < symbol_table_func.n_funcs; i++) {
-        if ( symbol_table_func.func[i].called && !symbol_table_func.func[i].implemented ) {
-            error("Funcao '%s' chamada mas nao implementada.", symbol_table_func.func[i].name);
-            ok = false;
-        }
+        func = &(symbol_table_func.func[i]);
+        if ( func->implemented || strcmp(func->name, "main") == 0 )
+            continue;
+        if ( func->called )
+            error("Funcao '%s' chamada mas nao implementada.", func->name);
+        else
+            error("Funcao '%s' declarada (prototipo) mas nao implementada.", func->name);
+        ok = false;
     }
     return ok;
 }
@@ -1295,7 +1292,7 @@ int F() {
         search_symbol = sym_find_visible(lexema, active_local);
         if (search_symbol == NULL) {
             if (sym_func_find(lexema) != NULL)
-                error("'%s' eh uma funcao sem valor de retorno (procedimento) e nao pode ser usada em expressoes.", lexema);
+                error("'%s' eh uma funcao: para usar o seu valor, chame-a com parenteses, como %s(...).", lexema, lexema);
             else
                 error("Variavel '%s' nao declarada.", lexema);
             return false;
@@ -1324,7 +1321,6 @@ int F() {
  */
 int main(int argc, char *argv[]) {
     int ok;
-    int print_tables = false;
     char *input_name;
 
     //Inicializa as tabelas de simbolos (variaveis, strings e funcoes)
@@ -1410,6 +1406,7 @@ int returnStmt(void) {
     gen_return_value();
     gen_return_jump(active_function_end_label);
     active_function_has_return = true;
+    stmt_returns = true;
     return match(SEMICOLON);
 }
 
@@ -1432,8 +1429,4 @@ int checkMainFunction(void) {
         return false;
     }
     return true;
-}
-
-void paramAsmName(type_symbol_table_func_entry *func, int index, char *buffer, int size) {
-    snprintf(buffer, size, "%s__%s", func->name, func->params[index].name);
 }

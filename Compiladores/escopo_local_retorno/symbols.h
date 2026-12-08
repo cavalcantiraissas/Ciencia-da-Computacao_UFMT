@@ -21,12 +21,15 @@
 #define MAX_STRINGS 64
 #define MAX_TOKSZ 256 
 
+// Tamanho de cada valor no registro de ativacao (frame) de uma funcao
+#define FRAME_SLOT 8 //int, float e char (e o endereco de um argumento string)
+
 // Entrada da tabela de simbolos de variaveis
 struct st_symbol_table_entry {
     int type;
     char name[MAX_TOKSZ];
-    char asm_name[MAX_TOKSZ];
-    int addr;
+    char asm_name[MAX_TOKSZ]; //operando Assembly: rotulo (TSG) ou "rbp-k"/"rbp+k" (TSL)
+    int addr;                 //TSL: deslocamento em relacao a rbp (negativo: local, positivo: parametro)
 };
 typedef struct st_symbol_table_entry type_symbol_table_entry;
 
@@ -34,6 +37,7 @@ typedef struct st_symbol_table_entry type_symbol_table_entry;
 struct st_symbol_table_variables {
     type_symbol_table_entry variable[MAX_SYMBOLS];
     int n_variables;
+    int frame_size;                           //TSL: bytes reservados para os locais no frame
     struct st_symbol_table_variables *next;
 };
 typedef struct st_symbol_table_variables type_symbol_table_variables;
@@ -77,7 +81,8 @@ typedef struct st_symbol_table_func type_symbol_table_func;
 //Manipulacao da TS de variaveis
 type_symbol_table_entry *sym_find(char *s, type_symbol_table_variables *stv);
 type_symbol_table_entry *sym_declare(char *name, int type, int addr, type_symbol_table_variables *stv);
-type_symbol_table_entry *sym_declare_asm(char *name, char *asm_name, int type, int addr, type_symbol_table_variables *stv);
+type_symbol_table_entry *sym_declare_local(char *name, int type, type_symbol_table_variables *stv);
+type_symbol_table_entry *sym_declare_param(char *name, int type, int offset, type_symbol_table_variables *stv);
 //Manipulacao da TS de strings
 type_symbol_table_string_entry *sym_string_find(char *s);
 type_symbol_table_string_entry *sym_string_declare(char *s);
@@ -93,6 +98,7 @@ void initSymbolTableFunc();
 void printSTVariables(type_symbol_table_variables *stv);
 void printSTString();
 void printSTFunc();
+void printSTLocal(type_symbol_table_func_entry *func, type_symbol_table_variables *stv);
 
 // Busca na TSL ativa e, se nao houver, na TSG
 type_symbol_table_entry *sym_find_visible(char *name, type_symbol_table_variables *local);

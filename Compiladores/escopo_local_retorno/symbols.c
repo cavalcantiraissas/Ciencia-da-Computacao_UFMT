@@ -63,18 +63,47 @@ type_symbol_table_entry *sym_find(char *s, type_symbol_table_variables *stv) {
 }
 
 /**
- * @brief Insere um novo simbolo na tabela de variaveis com nome Assembly exclusivo
- * 
- * @param name 
- * @param asm_name
- * @param type 
- * @param addr 
- * @return type_symbol* 
+ * @brief Insere uma variavel local na TSL, reservando espaco no registro de
+ * ativacao (frame) da funcao. Os locais ficam abaixo de rbp: o primeiro em
+ * [rbp-8], o seguinte em [rbp-16] e assim por diante. Uma string ocupa
+ * MAX_CHAR bytes e o seu endereco eh o menor deles (rbp-k). Como cada chamada
+ * cria um novo frame, cada ativacao (inclusive recursiva) tem os seus proprios
+ * locais.
+ *
+ * @param name nome da variavel no codigo fonte
+ * @param type tipo da variavel
+ * @param stv TSL da funcao
+ * @return type_symbol_table_entry* entrada inserida, ou NULL se a tabela estiver cheia
  */
-type_symbol_table_entry *sym_declare_asm(char *name, char *asm_name, int type, int addr, type_symbol_table_variables *stv) {
-    type_symbol_table_entry *entry = sym_declare(name, type, addr, stv);
+type_symbol_table_entry *sym_declare_local(char *name, int type, type_symbol_table_variables *stv) {
+    type_symbol_table_entry *entry;
+    int size = (type == STRING) ? MAX_CHAR : FRAME_SLOT;
+
+    entry = sym_declare(name, type, 0, stv);
+    if (entry == NULL)
+        return NULL;
+    stv->frame_size += size;
+    entry->addr = -stv->frame_size;
+    snprintf(entry->asm_name, sizeof(entry->asm_name), "rbp%d", entry->addr);
+    return entry;
+}
+
+/**
+ * @brief Insere um parametro na TSL. O parametro eh o argumento empilhado pelo
+ * chamador, acima do endereco de retorno e do rbp salvo: [rbp+16], [rbp+24], ...
+ *
+ * @param name nome do parametro
+ * @param type tipo do parametro
+ * @param offset deslocamento (positivo) em relacao a rbp
+ * @param stv TSL da funcao
+ * @return type_symbol_table_entry* entrada inserida, ou NULL se a tabela estiver cheia
+ */
+type_symbol_table_entry *sym_declare_param(char *name, int type, int offset, type_symbol_table_variables *stv) {
+    type_symbol_table_entry *entry;
+
+    entry = sym_declare(name, type, offset, stv);
     if (entry != NULL)
-        strcpy(entry->asm_name, asm_name);
+        snprintf(entry->asm_name, sizeof(entry->asm_name), "rbp+%d", offset);
     return entry;
 }
 
@@ -187,6 +216,7 @@ void initSymbolTableVariables(type_symbol_table_variables *stv) {
         stv->variable[i].type = -1;
         stv->variable[i].addr = 0;
     }
+    stv->frame_size = 0;
     stv->next = NULL;
 }
 
@@ -273,6 +303,28 @@ void printSTFunc() {
         printf("\tfuncao[%d].implemented:%d\n", i, func->implemented);
         printf("\tfuncao[%d].called:%d\n", i, func->called);
         printf("\tfuncao[%d].local_table:%s\n", i, func->local_table ? "ativa" : "nulo");
+    }
+}
+
+/**
+ * @brief Para DEBUG - Impressao da TSL de uma funcao (opcao -ts). Eh chamada
+ * quando a implementacao da funcao termina de ser compilada, antes de a TSL
+ * ser removida, e mostra o deslocamento de cada simbolo em relacao a rbp.
+ *
+ * @param func funcao dona da TSL
+ * @param stv TSL da funcao
+ */
+void printSTLocal(type_symbol_table_func_entry *func, type_symbol_table_variables *stv) {
+    int i;
+    type_symbol_table_entry *var;
+    printf("TABELA DE SIMBOLOS LOCAL (TSL) DA FUNCAO %s:\n", func->name);
+    printf("Numero de variaveis = %d (parametros e locais)\n", stv->n_variables);
+    printf("Espaco dos locais no frame = %d bytes\n", stv->frame_size);
+    for (i = 0; i < stv->n_variables; i++) {
+        var = &(stv->variable[i]);
+        printf("\tvariavel[%d].name:%s\n", i, var->name);
+        printf("\tvariavel[%d].type:%d (%s)\n", i, var->type, stTypeName(var->type));
+        printf("\tvariavel[%d].asm_name:[%s] (deslocamento %+d)\n", i, var->asm_name, var->addr);
     }
 }
 
